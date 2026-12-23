@@ -56,6 +56,18 @@ export async function createApp({ config, repo, auth, google, sync, drive, datab
     return user;
   }
 
+  // CORS autorise les applications clientes à lire l'API avec le cookie de session.
+  // Un GET de même origine n'envoie pas d'en-tête Origin ; tout autre appel lisible en envoie un.
+  function requireServiceOrigin(request) {
+    const { origin } = request.headers;
+    requireCondition(origin === undefined || origin === config.publicBaseUrl,
+      403, 'ORIGIN_FORBIDDEN', 'Origine non autorisée.');
+  }
+
+  function isAdmin(user) {
+    return Boolean(user && config.adminEmails.has(user.email.toLowerCase()));
+  }
+
   function requireTrustedOrigin(request) {
     requireCondition(config.clientApps.origins.has(request.headers.origin),
       403, 'ORIGIN_FORBIDDEN', 'Origine non autorisée.');
@@ -102,7 +114,9 @@ export async function createApp({ config, repo, auth, google, sync, drive, datab
   registerHomeRoutes(app, { repo, clientApps: config.clientApps });
   registerDemoRoutes(app, config.publicBaseUrl);
   registerDemoTextRoutes(app, { config, drive, requireUser });
-  if (config.adminEmails.size) registerAdminRoutes(app, { config, repo, requireUser });
+  if (config.adminEmails.size) {
+    registerAdminRoutes(app, { config, repo, requireUser, isAdmin, requireServiceOrigin });
+  }
 
   app.get('/health', async () => {
     database.prepare('SELECT 1').get();
@@ -118,6 +132,12 @@ export async function createApp({ config, repo, auth, google, sync, drive, datab
     return { authenticated: Boolean(user), user: user ? {
       id: user.id, email: user.email, name: user.name, picture: user.picture
     } : null, driveConnected: Boolean(user && repo.drive.getEncryptedToken(user.id)) };
+  });
+
+  // Indique seulement aux pages du service s'il faut afficher le menu d'administration.
+  app.get('/api/home/access', async (request, reply) => {
+    requireServiceOrigin(request);
+    return reply.header('Cache-Control', 'no-store').send({ isAdmin: isAdmin(currentUser(request)) });
   });
 
   app.post('/api/home/applications/:appId/file-count', async (request, reply) => {

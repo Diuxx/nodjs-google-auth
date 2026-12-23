@@ -12,6 +12,7 @@
   <link rel="stylesheet" href="/home/home.css">
   <script src="/theme/theme.js" defer></script>
   <script src="/home/home.js" type="module"></script>
+  <script src="/home/admin-menu.js" type="module"></script>
 </head>
 <body>
   <div class="shell">
@@ -23,6 +24,7 @@
       </a>
       <div class="header-right">
         <span class="version">SERVICE HUB <span aria-hidden="true">/</span> v0.1</span>
+        <a id="admin-link" class="nav-link" href="/admin" hidden>Administration</a>
         <a class="nav-link" href="/demo">Démo OAuth <span aria-hidden="true">↗</span></a>
         <button class="theme-toggle" type="button" data-theme-toggle aria-label="Activer le thème sombre" aria-pressed="false">
           <span data-theme-icon aria-hidden="true">☾</span>
@@ -165,6 +167,7 @@
             <div class="endpoint-row"><span class="method">GET</span><code>/demo/login</code><span class="endpoint-note">Démo</span></div>
             <div class="endpoint-row"><span class="method">GET</span><code>/demo/drive</code><span class="endpoint-note">Session</span></div>
             <div class="endpoint-row"><span class="method write">POST</span><code>/api/demo/text-file</code><span class="endpoint-note">Démo</span></div>
+            <div class="endpoint-row"><span class="method">GET</span><code>/api/home/access</code><span class="endpoint-note">Service</span></div>
             <div class="endpoint-row"><span class="method write">POST</span><code>/api/home/applications/:appId/file-count</code><span class="endpoint-note">Privé</span></div>
           </details>
           <details class="endpoint-group">

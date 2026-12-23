@@ -154,6 +154,8 @@ ADMIN_EMAILS=admin@example.org
 
 - The page shows each account's email, name, first and latest login, whether it
   has an unexpired session, and whether a Drive credential is stored.
+- After an admin signs in, an **Administration** menu link to `/admin` appears
+  on the home page and `/demo`. Other visitors do not see it.
 - Refused logins are not recorded, and the application used is not tracked.
 - When `ADMIN_EMAILS` is empty or absent, the admin routes are not registered
   and return `404`.
@@ -291,6 +293,7 @@ request body limit is 1 MiB; the demo text endpoint has a smaller limit.
 | GET | `/api/session` | Public | `200` with session state; `user` is `null` when anonymous |
 | POST | `/api/logout` | Allowed origin | `200` with `{"ok":true}`; removes the current session if present |
 | POST | `/api/drive/disconnect` | Session, allowed origin | `200` with `{"ok":true}`; removes the local Drive credential |
+| GET | `/api/home/access` | Service origin | `200` with `{"isAdmin":false}`; controls the administration menu |
 | POST | `/api/home/applications/:appId/file-count` | Session, service origin, Drive | `200` with counts for the signed-in user |
 
 `GET /api/public/status` returns
@@ -401,7 +404,7 @@ Do not treat a failed or timed-out write as proof that Drive did not apply it.
 
 ### Static assets
 
-The server also provides `GET /home/home.css`, `/home/home.js`,
+The server also provides `GET /home/home.css`, `/home/home.js`, `/home/admin-menu.js`,
 `/demo/demo.css`, `/demo/demo.js`, `/favicon.svg`, `/theme/theme.css`,
 `/theme/theme.js`, and `/theme/lucide-license.txt`. `/admin/admin.css` and
 `/admin/admin.js` are served only when `ADMIN_EMAILS` is set.

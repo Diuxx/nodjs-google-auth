@@ -5,6 +5,7 @@ const elements = {
   error: document.querySelector('#error'),
   login: document.querySelector('#login'),
   logout: document.querySelector('#logout'),
+  adminLink: document.querySelector('#admin-link'),
   name: document.querySelector('#user-name'),
   email: document.querySelector('#user-email'),
   avatar: document.querySelector('#avatar'),
@@ -73,6 +74,7 @@ async function logout() {
   showError(null);
   try {
     await requestJson('/api/logout', { method: 'POST' });
+    elements.adminLink.hidden = true;
     await refreshSession();
   } catch (error) {
     showError(`Déconnexion impossible : ${error.message}`);

@@ -122,3 +122,21 @@ test('La page admin est servie sans donnée et sa connexion revient sur /admin',
   assert.equal(google.statusCode, 302);
   assert.match(google.headers.location, /^https:\/\/accounts\.google\.com\//);
 });
+
+test('Le menu d’administration est signalé au seul administrateur, depuis le service uniquement', async t => {
+  const { app } = await fixture(t);
+  const access = (session, headers = {}) => app.inject({
+    method: 'GET', url: '/api/home/access', headers,
+    cookies: session ? { '__Host-nicolabz_sid': session } : {}
+  });
+  assert.deepEqual((await access('admin-session')).json(), { isAdmin: true });
+  assert.deepEqual((await access('member-session')).json(), { isAdmin: false });
+  assert.deepEqual((await access()).json(), { isAdmin: false });
+  assert.equal((await access('admin-session', { origin: 'https://todo.example.org' })).statusCode, 403);
+
+  for (const url of ['/', '/demo']) {
+    const page = await app.inject({ method: 'GET', url });
+    assert.match(page.body, /<a id="admin-link"[^>]* href="\/admin" hidden>/);
+    assert.match(page.body, /src="\/home\/admin-menu\.js"/);
+  }
+});
