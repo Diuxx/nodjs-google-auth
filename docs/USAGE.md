@@ -142,6 +142,28 @@ authorization produces an unavailable count, not zero.
 The count endpoint requires a session and the exact `PUBLIC_BASE_URL` origin,
 and does not expose file names or counts to other application origins.
 
+## Admin Page
+
+Set `ADMIN_EMAILS` to one or more comma-separated Google account emails to
+enable `/admin`, a read-only list of every account that has completed a Google
+login:
+
+```dotenv
+ADMIN_EMAILS=admin@example.org
+```
+
+- The page shows each account's email, name, first and latest login, whether it
+  has an unexpired session, and whether a Drive credential is stored.
+- Refused logins are not recorded, and the application used is not tracked.
+- When `ADMIN_EMAILS` is empty or absent, the admin routes are not registered
+  and return `404`.
+- If `ALLOWED_EMAILS` is set, every admin email must also be in it; otherwise
+  the service refuses to start.
+- Admin rights are checked on each request. Restart the service after changing
+  `ADMIN_EMAILS`; no new login is needed for the change to apply.
+
+No additional Google redirect URI is required.
+
 ## Google Cloud
 
 Configure the Google OAuth consent screen and a **Web application** OAuth
@@ -286,6 +308,22 @@ For example, the file-count response is
 on demand, including named files when multi-file mode is disabled. See
 [Home Page Applications](#home-page-applications).
 
+### Administration
+
+These routes exist only when `ADMIN_EMAILS` is set.
+
+| Method | Path | Access | Response |
+| --- | --- | --- | --- |
+| GET | `/admin` | Public shell without account data | HTML admin page |
+| GET | `/admin/login` | Public | `302` to the Google login start, returning to `/admin` |
+| GET | `/api/admin/users` | Admin session, service origin | `200` with `{"users":[...]}`, latest login first |
+
+Each user contains `id`, `email`, `name`, `firstLoginAt`, `lastLoginAt`
+(milliseconds since the Unix epoch), `hasActiveSession`, and `driveConnected`.
+A signed-in account that is not an admin receives `403 ADMIN_REQUIRED`.
+Requests from other origins, including registered applications, receive
+`403 ORIGIN_FORBIDDEN`.
+
 ### OAuth and demo
 
 | Method | Route | Access | Success |
@@ -347,6 +385,7 @@ Application errors handled by the server return JSON in this shape:
 | 400 | `INVALID_SYNC_FILENAME` | Invalid named-file source or destination |
 | 400 | `GOOGLE_AUTH_DECLINED` | Google login or authorization was refused |
 | 401 | `UNAUTHENTICATED` | A required session is missing |
+| 403 | `ADMIN_REQUIRED` | The signed-in account is not listed in `ADMIN_EMAILS` |
 | 403 | `ORIGIN_FORBIDDEN` | The request origin is not allowed for the route |
 | 403 | `MULTIPLE_SYNC_DISABLED` | Multi-file mode is disabled for this app |
 | 404 | `UNKNOWN_APP` / `SYNC_FILE_NOT_FOUND` | App or named file not found |
@@ -364,7 +403,8 @@ Do not treat a failed or timed-out write as proof that Drive did not apply it.
 
 The server also provides `GET /home/home.css`, `/home/home.js`,
 `/demo/demo.css`, `/demo/demo.js`, `/favicon.svg`, `/theme/theme.css`,
-`/theme/theme.js`, and `/theme/lucide-license.txt`.
+`/theme/theme.js`, and `/theme/lucide-license.txt`. `/admin/admin.css` and
+`/admin/admin.js` are served only when `ADMIN_EMAILS` is set.
 
 ## Multiple JSON Files
 

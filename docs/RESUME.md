@@ -16,7 +16,8 @@ per-application Google Drive authorization and explicit JSON synchronization.
 - `src/sync/` exposes explicit versioned sync with conflict detection; login
   does not synchronize data.
 - `src/http/` provides Fastify routes, CORS/origin enforcement, cookies, the
-  status page, and the internal `/demo`.
+  status page, the internal `/demo`, and the optional read-only `/admin`
+  account list restricted to `ADMIN_EMAILS`.
 
 Configuration is supplied through environment variables, especially
 `CLIENT_APPS_JSON`. Tests use the Node.js built-in test runner (`npm test`).

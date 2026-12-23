@@ -4,6 +4,7 @@ import cors from '@fastify/cors';
 import helmet from '@fastify/helmet';
 import { AppError, requireCondition } from '../lib/errors.js';
 import { requireAppOrigin } from '../lib/client-apps.js';
+import { registerAdminRoutes } from './admin/routes.js';
 import { registerDemoRoutes } from './demo/routes.js';
 import { registerHomeRoutes } from './home/routes.js';
 import { registerThemeRoutes } from './theme/routes.js';
@@ -101,6 +102,7 @@ export async function createApp({ config, repo, auth, google, sync, drive, datab
   registerHomeRoutes(app, { repo, clientApps: config.clientApps });
   registerDemoRoutes(app, config.publicBaseUrl);
   registerDemoTextRoutes(app, { config, drive, requireUser });
+  if (config.adminEmails.size) registerAdminRoutes(app, { config, repo, requireUser });
 
   app.get('/health', async () => {
     database.prepare('SELECT 1').get();

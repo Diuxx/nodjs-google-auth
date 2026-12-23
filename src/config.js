@@ -2,6 +2,22 @@ import path from 'node:path';
 import { parseClientApps, registerDemoApp } from './lib/client-apps.js';
 import { createTokenCipher } from './lib/crypto.js';
 
+function parseEmailList(raw = '') {
+  return new Set(raw.split(',').map(email => email.trim().toLowerCase()).filter(Boolean));
+}
+
+function parseAdminEmails(raw, allowedEmails) {
+  const adminEmails = parseEmailList(raw);
+  for (const email of adminEmails) {
+    if (!/^[^\s@]+@[^\s@]+$/.test(email)) throw new Error('ADMIN_EMAILS doit contenir des adresses e-mail séparées par des virgules.');
+    // Un administrateur absent de la liste blanche ne pourrait jamais se connecter.
+    if (allowedEmails.size && !allowedEmails.has(email)) {
+      throw new Error('Chaque adresse de ADMIN_EMAILS doit aussi figurer dans ALLOWED_EMAILS lorsque cette liste est définie.');
+    }
+  }
+  return adminEmails;
+}
+
 export function loadConfig(env = process.env) {
   const isProduction = env.NODE_ENV === 'production';
   for (const key of ['GOOGLE_CLIENT_ID', 'GOOGLE_CLIENT_SECRET', 'TOKEN_ENCRYPTION_KEY_BASE64', 'CLIENT_APPS_JSON', 'PUBLIC_BASE_URL']) {
@@ -22,6 +38,7 @@ export function loadConfig(env = process.env) {
   if (!Number.isInteger(days) || days < 1 || days > 90) throw new Error('SESSION_DAYS doit être compris entre 1 et 90.');
   const port = Number(env.PORT ?? 3000);
   if (!Number.isInteger(port) || port < 1 || port > 65535) throw new Error('PORT invalide.');
+  const allowedEmails = parseEmailList(env.ALLOWED_EMAILS);
   const cipher = createTokenCipher(env.TOKEN_ENCRYPTION_KEY_BASE64);
   return {
     isProduction, port, host: env.HOST || '0.0.0.0',
@@ -30,7 +47,8 @@ export function loadConfig(env = process.env) {
     googleClientSecret: env.GOOGLE_CLIENT_SECRET,
     databasePath: path.resolve(env.DATABASE_PATH || './data/identity.sqlite'),
     sessionDurationMs: days * 24 * 60 * 60 * 1000,
-    allowedEmails: new Set((env.ALLOWED_EMAILS || '').split(',').map(s => s.trim().toLowerCase()).filter(Boolean)),
+    allowedEmails,
+    adminEmails: parseAdminEmails(env.ADMIN_EMAILS, allowedEmails),
     clientApps, cipher
   };
 }

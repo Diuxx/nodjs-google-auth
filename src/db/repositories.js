@@ -12,6 +12,19 @@ export function createRepositories(db, clock = () => Date.now()) {
       }
     },
     users: {
+      // updated_at n'est modifié que par upsert, donc à chaque connexion Google.
+      listAccounts() {
+        return db.prepare(`SELECT u.id, u.email, u.display_name AS name,
+          u.created_at AS firstLoginAt, u.updated_at AS lastLoginAt,
+          EXISTS (SELECT 1 FROM sessions s WHERE s.user_id = u.id AND s.expires_at > @now) AS hasActiveSession,
+          EXISTS (SELECT 1 FROM drive_credentials d WHERE d.user_id = u.id) AS driveConnected
+          FROM users u ORDER BY u.updated_at DESC, u.id DESC`).all({ now: now() })
+          .map(account => ({
+            ...account,
+            hasActiveSession: Boolean(account.hasActiveSession),
+            driveConnected: Boolean(account.driveConnected)
+          }));
+      },
       upsert(googleUser) {
         db.prepare(`INSERT INTO users (google_sub, email, display_name, picture_url, created_at, updated_at)
           VALUES (@sub, @email, @name, @picture, @now, @now)
