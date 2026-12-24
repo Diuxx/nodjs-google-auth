@@ -18,6 +18,9 @@ It is a web API, not a general-purpose OpenID Connect provider.
   `/admin/applications`. `CLIENT_APPS_JSON` is only a one-time import.
 - `src/auth/` implements Google authorization-code flows, PKCE, identity
   verification, sessions, and Drive authorization.
+- `src/auth/export-tokens.js` and `src/http/export/` provide read-only exports
+  for programs. Tokens are stored hashed and only give access to their owner's
+  data, for the selected applications.
 - `src/db/` owns the SQLite schema and repositories. Drive refresh tokens are
   encrypted before persistence.
 - `src/drive/` accesses the Drive API. Sync documents use the private
