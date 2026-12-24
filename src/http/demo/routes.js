@@ -1,8 +1,8 @@
 import { readFileSync } from 'node:fs';
+import { readPage } from '../layout/page.js';
 
 // Les ressources sont préchargées pour éviter des lectures disque par requête.
 const assets = [
-  { path: '/demo', file: 'index.html', contentType: 'text/html; charset=utf-8' },
   { path: '/demo/demo.css', file: 'demo.css', contentType: 'text/css; charset=utf-8' },
   { path: '/demo/demo.js', file: 'demo.js', contentType: 'text/javascript; charset=utf-8' }
 ].map(asset => ({
@@ -29,6 +29,12 @@ export function registerDemoRoutes(app, publicBaseUrl) {
     url.searchParams.set('return_to', new URL('/demo', publicBaseUrl).href);
     return reply.redirect(url.href);
   });
+
+  const page = readPage(new URL('index.html', import.meta.url), { currentPath: '/demo' });
+  app.get('/demo', (_request, reply) => reply
+    .header('Cache-Control', 'no-store')
+    .type('text/html; charset=utf-8')
+    .send(page));
 
   for (const asset of assets) {
     app.get(asset.path, (_request, reply) => reply

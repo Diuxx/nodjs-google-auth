@@ -1,16 +1,21 @@
 import { readFileSync } from 'node:fs';
+import { readPage } from '../layout/page.js';
 
 const assets = [
-  { route: '/', filename: 'index.html', contentType: 'text/html; charset=utf-8' },
   { route: '/home/home.css', filename: 'home.css', contentType: 'text/css; charset=utf-8' },
-  { route: '/home/home.js', filename: 'home.js', contentType: 'text/javascript; charset=utf-8' },
-  { route: '/home/admin-menu.js', filename: 'admin-menu.js', contentType: 'text/javascript; charset=utf-8' }
+  { route: '/home/home.js', filename: 'home.js', contentType: 'text/javascript; charset=utf-8' }
 ].map(asset => ({
   ...asset,
   content: readFileSync(new URL(asset.filename, import.meta.url))
 }));
 
 export function registerHomeRoutes(app, { repo, clientApps }) {
+  const page = readPage(new URL('index.html', import.meta.url), { currentPath: '/' });
+  app.get('/', (_request, reply) => reply
+    .header('Cache-Control', 'no-store')
+    .type('text/html; charset=utf-8')
+    .send(page));
+
   for (const asset of assets) {
     app.get(asset.route, (_request, reply) => reply
       .header('Cache-Control', 'no-store')

@@ -2,46 +2,31 @@
 <html lang="fr" data-theme="light">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="color-scheme" content="light dark">
   <meta name="theme-color" content="#FAFAF8">
   <meta name="robots" content="noindex">
   <title>Nicolabz Identity · Applications</title>
-  <link rel="icon" type="image/svg+xml" href="/favicon.svg">
-  <link rel="stylesheet" href="/theme/theme.css">
+  <!-- layout:head -->
   <link rel="stylesheet" href="/home/home.css">
   <link rel="stylesheet" href="/admin/admin.css">
-  <script src="/theme/theme.js" defer></script>
   <script src="/admin/applications.js" type="module"></script>
 </head>
-<body>
-  <div class="shell">
-    <header class="topbar">
-      <a class="brand" href="/" aria-label="Nicolabz Identity, accueil">
-        <img class="brand-mark" src="/favicon.svg" width="32" height="32" alt="">
-        <span>nicolabz<span class="brand-muted">.identity</span></span>
-      </a>
-      <div class="header-right">
-        <button class="theme-toggle" type="button" data-theme-toggle aria-label="Activer le thème sombre" aria-pressed="false">
-          <span data-theme-icon aria-hidden="true">☾</span>
-          <span data-theme-label>Mode sombre</span>
-        </button>
-      </div>
-    </header>
+<body class="nz-base">
+  <div class="nz-app-shell">
+    <!-- layout:header -->
 
-    <main class="admin">
-      <nav class="admin-nav" aria-label="Administration">
-        <a class="nav-link" href="/admin">Comptes</a>
-        <a class="nav-link" href="/admin/applications" aria-current="page">Applications</a>
-        <a class="nav-link" href="/admin/access">Accès aux données</a>
-      </nav>
-      <h1>Applications</h1>
-      <p id="message" class="intro" role="status">Chargement…</p>
-      <div class="actions">
-        <a id="login" class="button primary" href="/admin/login?page=applications" hidden>Continuer avec Google</a>
-        <button id="add" class="count-button" type="button" hidden>Ajouter une application</button>
-        <button id="refresh" class="count-button" type="button" hidden>Actualiser</button>
-        <button id="logout" class="count-button" type="button" hidden>Se déconnecter</button>
+    <main class="nz-main">
+      <div class="nz-page-header">
+        <div>
+          <h1>Applications</h1>
+          <p id="message" role="status">Chargement…</p>
+        </div>
+        <div class="nz-page-actions">
+          <a id="login" class="nz-button nz-button-primary" href="/admin/login?page=applications" hidden>Continuer avec Google</a>
+          <button id="add" class="nz-button nz-button-secondary" type="button" hidden>Ajouter une application</button>
+          <button id="refresh" class="nz-button nz-button-secondary" type="button" hidden>Actualiser</button>
+        </div>
       </div>
 
       <section id="applications" class="detail-panel accounts" aria-labelledby="applications-title" hidden>

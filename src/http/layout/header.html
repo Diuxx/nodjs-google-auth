@@ -1,0 +1,36 @@
+    <div class="nz-app-decoration" aria-hidden="true"><div class="nz-spectrum"><div class="nz-spectrum__shape"></div></div></div>
+    <header class="nz-header">
+      <a class="nz-brand" href="/" aria-label="Nicolabz Identity, accueil">
+        <span class="nz-brand-mark"><img src="/favicon.svg" width="34" height="34" alt=""></span>
+        Identity
+      </a>
+      <nav class="nz-top-nav" aria-label="Navigation principale">
+        <a class="nz-nav-link" href="/"><svg class="nz-icon" aria-hidden="true"><use href="/theme/icons.svg#house"></use></svg>Accueil</a>
+        <a class="nz-nav-link" href="/demo"><svg class="nz-icon" aria-hidden="true"><use href="/theme/icons.svg#flask-conical"></use></svg>Démo</a>
+        <a class="nz-nav-link" href="/admin" data-admin hidden><svg class="nz-icon" aria-hidden="true"><use href="/theme/icons.svg#users-round"></use></svg>Comptes</a>
+        <a class="nz-nav-link" href="/admin/applications" data-admin hidden><svg class="nz-icon" aria-hidden="true"><use href="/theme/icons.svg#boxes"></use></svg>Applications</a>
+        <a class="nz-nav-link" href="/admin/access" data-admin hidden><svg class="nz-icon" aria-hidden="true"><use href="/theme/icons.svg#key-round"></use></svg>Accès</a>
+      </nav>
+      <div class="nz-header-actions">
+        <button class="nz-button nz-button-secondary nz-theme-toggle" type="button" data-theme-toggle data-theme-light-label="Mode clair" data-theme-dark-label="Mode sombre" aria-label="Mode sombre">
+          <span data-theme-moon><svg class="nz-icon" aria-hidden="true"><use href="/theme/icons.svg#moon"></use></svg></span>
+          <span data-theme-sun hidden><svg class="nz-icon" aria-hidden="true"><use href="/theme/icons.svg#sun"></use></svg></span>
+          <span data-theme-label>Mode sombre</span>
+        </button>
+        <details id="profile-menu" class="nz-dropdown nz-profile-menu">
+          <summary class="nz-profile-trigger" aria-label="Menu utilisateur">
+            <span data-profile-initial hidden></span>
+            <span data-profile-icon><svg class="nz-icon" aria-hidden="true"><use href="/theme/icons.svg#user"></use></svg></span>
+          </summary>
+          <div class="nz-dropdown-panel">
+            <div class="nz-profile-heading">
+              <strong data-profile-name>Vérification de la session…</strong>
+              <small data-profile-email></small>
+            </div>
+            <hr>
+            <a data-login href="" hidden><svg class="nz-icon" aria-hidden="true"><use href="/theme/icons.svg#user"></use></svg>Connexion Google</a>
+            <button type="button" data-logout hidden><svg class="nz-icon" aria-hidden="true"><use href="/theme/icons.svg#user"></use></svg>Se déconnecter</button>
+          </div>
+        </details>
+      </div>
+    </header>

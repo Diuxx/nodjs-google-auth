@@ -1,28 +1,9 @@
-.shell {
-  position: relative;
-  isolation: isolate;
-  overflow: hidden;
-  max-width: 1240px;
-  min-height: 100vh;
-  margin: 0 auto;
-  padding: 24px 34px 20px;
-}
-.shell > header, .shell > main, .shell > footer { position: relative; z-index: 1; }
-.topbar, .header-right, .brand, .actions, .panel-heading, .section-heading, .health-state, .health-footer, .footer {
+.actions, .panel-heading, .section-heading, .health-state, .health-footer {
   display: flex;
   align-items: center;
   justify-content: space-between;
 }
-.topbar { gap: 24px; padding-bottom: 19px; border-bottom: 1px solid var(--color-border); }
-.brand { justify-content: flex-start; gap: 10px; font-size: 17px; font-weight: 750; letter-spacing: -.04em; }
-.brand-mark { display: grid; place-items: center; width: 31px; height: 31px; border-radius: var(--radius-sm); background: var(--color-accent); color: var(--color-accent-contrast); font-weight: 850; font-size: 19px; }
-.brand-muted { color: var(--color-text-secondary); }
-.header-right { justify-content: flex-end; gap: 12px; }
-.version, .micro-label, .eyebrow, .metric-label, .footer { font-family: ui-monospace, SFMono-Regular, Consolas, monospace; font-size: 10px; font-weight: 700; letter-spacing: .11em; }
-.version { color: var(--color-text-secondary); }
-.version span { padding: 0 5px; color: var(--color-accent); }
-.nav-link { border: 1px solid var(--color-border); border-radius: 999px; padding: 10px 14px; color: var(--color-text); font-size: 12px; font-weight: 650; }
-.nav-link:hover { background: var(--color-surface-muted); }
+.micro-label, .eyebrow, .metric-label { font-family: ui-monospace, SFMono-Regular, Consolas, monospace; font-size: 10px; font-weight: 700; letter-spacing: .11em; }
 
 .overview { display: grid; grid-template-columns: minmax(0, 1.55fr) minmax(290px, .86fr); align-items: end; gap: 32px; padding: 36px 0 30px; }
 .eyebrow { margin: 0; color: var(--color-text-secondary); display: flex; align-items: center; gap: 10px; }
@@ -49,7 +30,7 @@ h1 span { color: var(--color-accent); }
 .health-state strong { font-size: 17px; letter-spacing: -.02em; }
 .status-indicator { display: block; width: 9px; height: 9px; flex: 0 0 9px; border-radius: 50%; background: var(--color-success); }
 .status-indicator.is-loading { background: var(--color-warning); }
-.status-indicator.is-error { background: var(--color-danger); }
+.status-indicator.is-error { background: var(--color-error); }
 .health-description { font-size: 11px; color: var(--color-text-secondary); margin: 8px 0 22px 20px; }
 .health-footer { border-top: 1px solid var(--color-border); padding-top: 11px; gap: 10px; flex-wrap: wrap; font-size: 10px; color: var(--color-text-secondary); }
 .separator { padding: 0 4px; color: var(--color-accent); }
@@ -100,8 +81,6 @@ h2 { margin: 0; font-size: 16px; letter-spacing: -.035em; font-weight: 700; }
 .stack { border-top: 1px solid var(--color-border); margin-top: 1px; padding-top: 13px; color: var(--color-text-secondary); font-size: 10px; line-height: 1.6; }
 .stack span { color: var(--color-accent); font-size: 10px; font-weight: 800; letter-spacing: .07em; margin-right: 9px; }
 .stack b { color: var(--color-text-secondary); padding: 0 3px; font-weight: normal; }
-.footer { font-weight: 500; letter-spacing: 0; color: var(--color-text-secondary); border-top: 1px solid var(--color-border); margin-top: 24px; padding: 17px 0 0; gap: 20px; font-size: 10px; }
-.footer span:first-child { white-space: nowrap; letter-spacing: .12em; font-weight: 750; }
 
 @media (max-width: 870px) {
   .overview { grid-template-columns: 1fr; align-items: stretch; gap: 20px; padding-top: 30px; }
@@ -110,13 +89,6 @@ h2 { margin: 0; font-size: 16px; letter-spacing: -.035em; font-weight: 700; }
   .detail-grid { grid-template-columns: 1fr; }
 }
 @media (max-width: 620px) {
-  .shell { padding: 18px 16px; }
-  .topbar { gap: 10px; align-items: flex-start; }
-  .header-right { gap: 8px; flex-wrap: wrap; }
-  .header-right .theme-toggle { font-size: 0; width: 40px; padding: 8px; }
-  .header-right .theme-toggle [data-theme-icon] { font-size: 19px; }
-  .version { display: none; }
-  .nav-link { font-size: 11px; padding: 9px; }
   h1 { font-size: 38px; }
   .metric { padding: 14px; }
   .metric-label { font-size: 9px; }
@@ -125,5 +97,4 @@ h2 { margin: 0; font-size: 16px; letter-spacing: -.035em; font-weight: 700; }
   .applications-heading { flex-direction: column; }
   .application-count { text-align: left; }
   .module-row { gap: 9px; }
-  .footer { align-items: flex-start; flex-direction: column; gap: 6px; }
 }

@@ -1,7 +1,7 @@
 const element = id => document.querySelector(`#${id}`);
 const ui = {
   message: element('message'), login: element('login'), add: element('add'),
-  refresh: element('refresh'), logout: element('logout'),
+  refresh: element('refresh'),
   tokens: element('tokens'), rows: element('tokens-rows'),
   editor: element('editor'), editorForm: element('editor-form'), editorError: element('editor-error'),
   name: element('token-name'), apps: element('token-apps'), expiry: element('token-expiry'),
@@ -15,10 +15,9 @@ const APPLICATIONS_URL = '/api/admin/applications';
 const dateFormat = new Intl.DateTimeFormat('fr-FR', { dateStyle: 'medium', timeStyle: 'short' });
 let selectedToken = null;
 
-function show({ message, login = false, logout = false, refresh = false, tokens = false }) {
+function show({ message, login = false, refresh = false, tokens = false }) {
   ui.message.textContent = message;
   ui.login.hidden = !login;
-  ui.logout.hidden = !logout;
   ui.refresh.hidden = !refresh;
   ui.add.hidden = !tokens;
   ui.tokens.hidden = !tokens;
@@ -29,7 +28,7 @@ function showLoadError(code) {
   if (code === 'UNAUTHENTICATED') {
     show({ message: 'Connectez-vous avec un compte administrateur.', login: true });
   } else if (code === 'ADMIN_REQUIRED') {
-    show({ message: 'Ce compte n’est pas administrateur. Déconnectez-vous pour en utiliser un autre.', logout: true });
+    show({ message: 'Ce compte n’est pas administrateur. Déconnectez-vous depuis le menu utilisateur pour en utiliser un autre.' });
   } else {
     show({ message: 'Impossible de charger les jetons.', refresh: true });
   }
@@ -90,7 +89,7 @@ async function loadTokens() {
     ui.rows.replaceChildren(...exportTokens.map(tokenRow));
     show({
       message: 'Un jeton permet à un programme de lire vos données, et seulement les vôtres.',
-      refresh: true, logout: true, tokens: true
+      refresh: true, tokens: true
     });
     if (!exportTokens.length) {
       ui.message.textContent = 'Aucun jeton pour le moment. Un jeton permet à un programme de lire vos données.';
@@ -192,19 +191,6 @@ function submitDialog(dialog, form, errorMessage, action) {
   });
 }
 
-async function logout() {
-  ui.logout.disabled = true;
-  try {
-    const response = await fetch('/api/logout', { method: 'POST' });
-    if (!response.ok) throw new Error(`HTTP ${response.status}`);
-    await loadTokens();
-  } catch {
-    ui.message.textContent = 'Déconnexion impossible.';
-  } finally {
-    ui.logout.disabled = false;
-  }
-}
-
 submitDialog(ui.editor, ui.editorForm, ui.editorError, createToken);
 submitDialog(ui.deletion, ui.deletionForm, ui.deletionError,
   () => requestJson(`${TOKENS_URL}/${selectedToken.id}`, { method: 'DELETE' }));
@@ -216,7 +202,6 @@ ui.created.addEventListener('close', () => { ui.createdToken.value = ''; });
 ui.copy.addEventListener('click', copyToken);
 ui.add.addEventListener('click', openEditor);
 ui.refresh.addEventListener('click', loadTokens);
-ui.logout.addEventListener('click', logout);
 
 // Le retour OAuth ajoute ?auth=connected, qui ne prouve pas la connexion.
 const url = new URL(location.href);

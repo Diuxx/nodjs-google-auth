@@ -23,6 +23,9 @@ per-application Google Drive authorization and explicit JSON synchronization.
   status page, the internal `/demo`, and the optional `/admin`
   account list, `/admin/applications` manager, and `/admin/access` export tokens,
   restricted to `ADMIN_EMAILS`.
+- `src/http/layout/` holds the header and head shared by every page;
+  `src/http/theme/nicolabz/` is an unmodified copy of the Nicolabz design system,
+  updated with `npm run sync:design-system`.
 
 Configuration is supplied through environment variables. `CLIENT_APPS_JSON` is
 imported once, when the applications table is created, then ignored. Tests use the Node.js built-in test runner (`npm test`).

@@ -1,0 +1,23 @@
+/* Copié de nicolabz-design-system, commit df1728d. Ne pas modifier : npm run sync:design-system. */
+.nz-icon {
+  display: inline-block;
+  width: 20px;
+  height: 20px;
+  color: inherit;
+  vertical-align: -0.125em;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.nz-icon-sm {
+  width: 16px;
+  height: 16px;
+}
+
+.nz-icon-lg {
+  width: 24px;
+  height: 24px;
+}

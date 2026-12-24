@@ -1,14 +1,20 @@
 import { readFileSync } from 'node:fs';
+import { readPage } from '../layout/page.js';
 import { requireCondition } from '../../lib/errors.js';
 
+const pages = [
+  { route: '/admin', filename: 'index.html', loginPath: '/admin/login' },
+  { route: '/admin/applications', filename: 'applications.html', loginPath: '/admin/login?page=applications' },
+  { route: '/admin/access', filename: 'access.html', loginPath: '/admin/login?page=access' }
+].map(({ route, filename, loginPath }) => ({
+  route,
+  contentType: 'text/html; charset=utf-8',
+  content: readPage(new URL(filename, import.meta.url), { currentPath: route, loginPath })
+}));
 const assets = [
-  { route: '/admin', filename: 'index.html', contentType: 'text/html; charset=utf-8' },
-  { route: '/admin/applications', filename: 'applications.html', contentType: 'text/html; charset=utf-8' },
-  { route: '/admin/access', filename: 'access.html', contentType: 'text/html; charset=utf-8' },
   { route: '/admin/admin.css', filename: 'admin.css', contentType: 'text/css; charset=utf-8' },
-  { route: '/admin/admin.js', filename: 'admin.js', contentType: 'text/javascript; charset=utf-8' },
-  { route: '/admin/applications.js', filename: 'applications.js', contentType: 'text/javascript; charset=utf-8' },
-  { route: '/admin/access.js', filename: 'access.js', contentType: 'text/javascript; charset=utf-8' }
+  ...['admin', 'applications', 'access'].map(name => (
+    { route: `/admin/${name}.js`, filename: `${name}.js`, contentType: 'text/javascript; charset=utf-8' }))
 ].map(asset => ({
   ...asset,
   content: readFileSync(new URL(asset.filename, import.meta.url))
@@ -69,7 +75,7 @@ export function registerAdminRoutes(app, { config, repo, clientAppRegistry, expo
     return requireAdmin(request);
   }
 
-  for (const asset of assets) {
+  for (const asset of [...pages, ...assets]) {
     app.get(asset.route, (_request, reply) => reply
       .header('Cache-Control', 'no-store')
       .type(asset.contentType)

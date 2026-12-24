@@ -152,8 +152,8 @@ ADMIN_EMAILS=admin@example.org
 
 - The page shows each account's email, name, first and latest login, whether it
   has an unexpired session, and whether a Drive credential is stored.
-- After an admin signs in, an **Administration** menu link to `/admin` appears
-  on the home page and `/demo`. Other visitors do not see it.
+- After an admin signs in, **Comptes**, **Applications**, and **Accès** links
+  appear in the header of the home page and `/demo`. Other visitors do not see them.
 - Refused logins are not recorded, and the application used is not tracked.
 - When `ADMIN_EMAILS` is empty or absent, the admin routes are not registered
   and return `404`.
@@ -500,10 +500,20 @@ Do not treat a failed or timed-out write as proof that Drive did not apply it.
 
 ### Static assets
 
-The server also provides `GET /home/home.css`, `/home/home.js`, `/home/admin-menu.js`,
-`/demo/demo.css`, `/demo/demo.js`, `/favicon.svg`, `/theme/theme.css`,
-`/theme/theme.js`, and `/theme/lucide-license.txt`. `/admin/admin.css`,
-`/admin/admin.js`, `/admin/applications.js`, and `/admin/access.js` are served only when `ADMIN_EMAILS` is set.
+The server also provides `/favicon.svg`, `/home/*`, `/demo/*`, and `/layout/*`
+styles and scripts, and the design system files under `/theme/*`. `/admin/*`
+assets are served only when `ADMIN_EMAILS` is set.
+
+### Design system
+
+All pages share the header in `src/http/layout/` and follow the application shell
+of [nicolabz-design-system](https://github.com/Diuxx/nicolabz-design-system). Its
+files are copied, unmodified, into `src/http/theme/nicolabz/`, because it is not
+published to npm. To update them from a local checkout:
+
+```sh
+npm run sync:design-system -- ../nicolabz-design-system
+```
 
 ## Multiple JSON Files
 

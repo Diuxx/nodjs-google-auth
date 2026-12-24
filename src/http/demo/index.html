@@ -2,36 +2,19 @@
 <html lang="fr" data-theme="light">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="color-scheme" content="light dark">
   <meta name="theme-color" content="#FAFAF8">
   <meta name="description" content="Démo de connexion Google et création de fichiers texte dans Drive.">
   <title>Connexion Google · Nicolabz Identity</title>
-  <link rel="icon" type="image/svg+xml" href="/favicon.svg">
-  <link rel="stylesheet" href="/theme/theme.css">
+  <!-- layout:head -->
   <link rel="stylesheet" href="/demo/demo.css">
-  <script src="/theme/theme.js" defer></script>
   <script src="/demo/demo.js" type="module"></script>
-  <script src="/home/admin-menu.js" type="module"></script>
 </head>
-<body>
-  <main class="layout">
-    <div class="spectrum-art" aria-hidden="true"><div class="spectrum-art__shape"></div></div>
-    <header class="topbar">
-      <a class="brand" href="/" aria-label="Nicolabz Identity – accueil">
-        <img class="brand-symbol" src="/favicon.svg" width="32" height="32" alt="">
-        <span>nicolabz<span class="brand-muted">.identity</span></span>
-      </a>
-      <div class="header-actions">
-        <a id="admin-link" class="tag" href="/admin" hidden>ADMINISTRATION</a>
-        <a class="tag" href="/">RETOUR À L’ACCUEIL</a>
-        <button class="theme-toggle" type="button" data-theme-toggle aria-label="Activer le thème sombre" aria-pressed="false">
-          <span data-theme-icon aria-hidden="true">☾</span>
-          <span data-theme-label>Mode sombre</span>
-        </button>
-      </div>
-    </header>
-
+<body class="nz-base">
+  <div class="nz-app-shell">
+    <!-- layout:header -->
+    <main class="nz-main demo">
     <section class="card" aria-labelledby="demo-title">
       <div class="card-head">
         <div class="eyebrow"><span class="live-dot" aria-hidden="true"></span>AUTHENTIFICATION CENTRALISÉE</div>
@@ -97,7 +80,8 @@ Ce fichier a été créé avec Node.js et Google Drive API.</textarea>
         <a href="/health" target="_blank" rel="noopener noreferrer">État de l’API <span aria-hidden="true">↗</span></a>
       </footer>
     </section>
-    <p class="footnote">Nicolabz Identity / Page de test intégrée au serveur</p>
-  </main>
+    </main>
+    <footer class="nz-footer"><span>Nicolabz / Identity</span><span>Page de test intégrée au serveur</span></footer>
+  </div>
 </body>
 </html>

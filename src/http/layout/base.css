@@ -1,0 +1,5 @@
+/* Compléments du design system communs à toutes les pages. */
+button, input, textarea, select { font: inherit; }
+a { color: inherit; }
+:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 3px; }
+[hidden] { display: none !important; }
