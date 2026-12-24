@@ -33,7 +33,7 @@ usage() {
 Usage: ./ops/deploy-service.sh [--domain auth.example.com] [--email admin@example.com] [--skip-build] [--configure-env]
 
 Without arguments, the script asks for the domain and Let's Encrypt email.
-On first deployment it also prompts for Google credentials and client apps.
+On first deployment it also prompts for Google credentials and admin emails.
 Run as the SSH user that will own the rootless Podman container (not sudo).
 
 --domain       Public HTTPS domain for the service
@@ -121,80 +121,6 @@ prompt_client_id() {
   [[ "$REPLY" =~ ^[A-Za-z0-9_-]+\.apps\.googleusercontent\.com$ ]] || fail 'Invalid Google OAuth client ID.'
 }
 
-prompt_boolean() {
-  local prompt="$1" answer
-  while :; do
-    read -r -p "$prompt [y/N]: " answer || fail 'Input cancelled.'
-    case "$answer" in
-      [Yy]|[Yy][Ee][Ss]) REPLY=true; return ;;
-      ''|[Nn]|[Nn][Oo]) REPLY=false; return ;;
-      *) warn 'Enter yes or no.' ;;
-    esac
-  done
-}
-
-# Interactive app list: only simple HTTPS origins are accepted, making JSON encoding safe.
-# Client identifiers and origins are intentionally restricted to avoid free-form JSON input.
-prompt_client_apps() {
-  local previous="$1" answer app_id raw_origins origin part app_json='[' comma=''
-  local requires_drive multiple
-  local -a origins
-  local -A registered_ids=() registered_origins=()
-
-  if [[ -n "$previous" && "$previous" != REMPLACER* ]]; then
-    read -r -p 'Keep existing client applications? [Y/n]: ' answer || fail 'Input cancelled.'
-    if [[ -z "$answer" || "$answer" =~ ^[Yy]$ ]]; then
-      REPLY="$previous"
-      return 0
-    fi
-  fi
-
-  info 'Configure authorized applications and their options (the built-in /demo app is automatic).'
-  while :; do
-    read -r -p 'Application ID (e.g. budget; blank to finish): ' app_id || fail 'Input cancelled.'
-    if [[ -z "$app_id" ]]; then
-      [[ "$app_json" != '[' ]] || { warn 'At least one client application is required.'; continue; }
-      break
-    fi
-    if [[ ! "$app_id" =~ ^[a-z][a-z0-9_-]{0,39}$ || "$app_id" == demo || -v registered_ids[$app_id] ]]; then
-      warn 'Invalid, reserved or duplicate application ID.'
-      continue
-    fi
-
-    read -r -p "Authorized HTTPS origins for $app_id (comma separated): " raw_origins || fail 'Input cancelled.'
-    IFS=',' read -r -a origins <<< "$raw_origins"
-    local origin_json='[' origin_separator='' valid=true
-    for part in "${origins[@]}"; do
-      origin="${part#"${part%%[![:space:]]*}"}"
-      origin="${origin%"${origin##*[![:space:]]}"}"
-      # The project's production mode requires HTTPS and exact browser origins.
-      if [[ ! "$origin" =~ ^https://[A-Za-z0-9][A-Za-z0-9.-]*(:[0-9]{1,5})?$ || "$origin" == "https://$DOMAIN" || -v registered_origins[$origin] ]]; then
-        warn "Invalid, API-reserved or duplicate origin: $origin"
-        valid=false
-        break
-      fi
-      origin_json+="${origin_separator}\"${origin}\""
-      origin_separator=','
-    done
-    if [[ "$valid" == false || "$origin_json" == '[' ]]; then
-      warn 'Please enter at least one valid HTTPS origin; no paths or trailing slash.'
-      continue
-    fi
-    origin_json+=']'
-    for part in "${origins[@]}"; do
-      origin="${part#"${part%%[![:space:]]*}"}"
-      origin="${origin%"${origin##*[![:space:]]}"}"
-      registered_origins["$origin"]=1
-    done
-    registered_ids["$app_id"]=1
-    prompt_boolean "Require Google Drive at login for $app_id?"; requires_drive="$REPLY"
-    prompt_boolean "Enable multiple JSON files for $app_id?"; multiple="$REPLY"
-    app_json+="${comma}{\"id\":\"${app_id}\",\"origins\":${origin_json},\"requiresDrive\":${requires_drive},\"multiple\":${multiple}}"
-    comma=','
-  done
-  REPLY="${app_json}]"
-}
-
 prompt_allowed_emails() {
   local current="$1" input answer
   read -r -p "Allowed Google emails (comma-separated; blank = unrestricted) [$current]: " input || fail 'Input cancelled.'
@@ -207,12 +133,32 @@ prompt_allowed_emails() {
   fi
 }
 
+# Admins manage the authorized applications from /admin/applications.
+prompt_admin_emails() {
+  local current="$1" allowed="$2" input email
+  local -a emails
+  read -r -p "Admin Google emails (comma-separated; needed to manage applications) [$current]: " input || fail 'Input cancelled.'
+  REPLY="${input:-$current}"
+  REPLY="${REPLY//[[:space:]]/}"
+  if [[ -z "$REPLY" ]]; then
+    warn 'Without ADMIN_EMAILS, applications cannot be added or revoked.'
+    return 0
+  fi
+  allowed="${allowed//[[:space:]]/}"
+  IFS=',' read -r -a emails <<< "$REPLY"
+  for email in "${emails[@]}"; do
+    [[ "$email" =~ ^[^@]+@[^@]+$ ]] || fail "Invalid admin email: $email"
+    # The service refuses to start when an admin is missing from the allowlist.
+    [[ -z "$allowed" || ",${allowed,,}," == *",${email,,},"* ]] || fail "$email must also be listed in the allowed emails."
+  done
+}
+
 # Replace only managed keys, preserving custom settings and preventing partial writes.
 write_environment() {
-  local client_id="$1" client_secret="$2" apps="$3" emails="$4" encryption_key="$5"
+  local client_id="$1" client_secret="$2" emails="$3" admin_emails="$4" encryption_key="$5"
   local source_file="$PROJECT_DIR/ops/production.env.example" line key
   local -A updated_keys=() seen_keys=()
-  local -a key_order=(NODE_ENV HOST PORT PUBLIC_BASE_URL DATABASE_PATH GOOGLE_CLIENT_ID GOOGLE_CLIENT_SECRET TOKEN_ENCRYPTION_KEY_BASE64 CLIENT_APPS_JSON ALLOWED_EMAILS)
+  local -a key_order=(NODE_ENV HOST PORT PUBLIC_BASE_URL DATABASE_PATH GOOGLE_CLIENT_ID GOOGLE_CLIENT_SECRET TOKEN_ENCRYPTION_KEY_BASE64 ALLOWED_EMAILS ADMIN_EMAILS)
 
   [[ -f "$ENV_FILE" ]] && source_file="$ENV_FILE"
   updated_keys[NODE_ENV]=production
@@ -223,8 +169,8 @@ write_environment() {
   updated_keys[GOOGLE_CLIENT_ID]="$client_id"
   updated_keys[GOOGLE_CLIENT_SECRET]="$client_secret"
   updated_keys[TOKEN_ENCRYPTION_KEY_BASE64]="$encryption_key"
-  updated_keys[CLIENT_APPS_JSON]="$apps"
   updated_keys[ALLOWED_EMAILS]="$emails"
+  updated_keys[ADMIN_EMAILS]="$admin_emails"
 
   TEMP_ENV_FILE="$(mktemp "${ENV_FILE}.XXXXXX")"
   chmod 600 "$TEMP_ENV_FILE"
@@ -250,20 +196,20 @@ write_environment() {
 
 configure_environment() {
   [[ -t 0 ]] || fail 'An interactive terminal is required to configure the environment.'
-  local current_client_id current_client_secret current_apps current_emails current_key
-  local client_id client_secret apps emails answer
+  local current_client_id current_client_secret current_emails current_admin_emails current_key
+  local client_id client_secret emails admin_emails answer
 
   current_client_id="$(read_env_value GOOGLE_CLIENT_ID)"
   current_client_secret="$(read_env_value GOOGLE_CLIENT_SECRET)"
-  current_apps="$(read_env_value CLIENT_APPS_JSON)"
   current_emails="$(read_env_value ALLOWED_EMAILS)"
+  current_admin_emails="$(read_env_value ADMIN_EMAILS)"
   current_key="$(read_env_value TOKEN_ENCRYPTION_KEY_BASE64)"
   [[ "$current_key" != REMPLACER* ]] || current_key=''
 
   prompt_client_id "$current_client_id"; client_id="$REPLY"
   prompt_secret 'Google OAuth client secret (hidden)' "$current_client_secret"; client_secret="$REPLY"
-  prompt_client_apps "$current_apps"; apps="$REPLY"
   prompt_allowed_emails "$current_emails"; emails="$REPLY"
+  prompt_admin_emails "$current_admin_emails" "$emails"; admin_emails="$REPLY"
 
   printf '\nConfiguring %s with %s.\n' "$ENV_FILE" "https://$DOMAIN"
   read -r -p 'Save these settings and continue deployment? [y/N]: ' answer || fail 'Input cancelled.'
@@ -271,7 +217,7 @@ configure_environment() {
 
   # Never rotate the encryption key during a reconfiguration; existing tokens need it.
   [[ -n "$current_key" ]] || current_key="$(openssl rand -base64 32 | tr -d '\n')"
-  write_environment "$client_id" "$client_secret" "$apps" "$emails" "$current_key"
+  write_environment "$client_id" "$client_secret" "$emails" "$admin_emails" "$current_key"
 }
 
 validate_environment() {
@@ -281,12 +227,15 @@ validate_environment() {
   [[ "$(read_env_value DATABASE_PATH)" == /app/data/identity.sqlite ]] || fail 'DATABASE_PATH must be /app/data/identity.sqlite.'
   [[ "$(read_env_value PUBLIC_BASE_URL)" == "https://$DOMAIN" ]] || fail "PUBLIC_BASE_URL must be https://$DOMAIN."
   local key value
-  for key in GOOGLE_CLIENT_ID GOOGLE_CLIENT_SECRET TOKEN_ENCRYPTION_KEY_BASE64 CLIENT_APPS_JSON; do
+  for key in GOOGLE_CLIENT_ID GOOGLE_CLIENT_SECRET TOKEN_ENCRYPTION_KEY_BASE64; do
     value="$(read_env_value "$key")"
     [[ -n "$value" && "$value" != *REMPLACER* ]] || fail "Configure $key in $ENV_FILE."
   done
   if [[ -z "$(read_env_value ALLOWED_EMAILS)" ]]; then
     warn 'ALLOWED_EMAILS is empty: any Google user allowed by the OAuth consent screen can sign in.'
+  fi
+  if [[ -z "$(read_env_value ADMIN_EMAILS)" ]]; then
+    warn 'ADMIN_EMAILS is empty: the page that manages applications is disabled.'
   fi
 }
 

@@ -35,14 +35,12 @@ the script and the existing host configuration before running it.
 ./ops/deploy-service.sh --domain auth.example.org --email admin@example.org
 ```
 
-On first installation, the script prompts for Google credentials, authorized
-applications, each application's Drive and multi-file options, and an optional
-email allowlist. It generates an encryption key and writes the configuration to
+On first installation, the script prompts for Google credentials, an optional
+email allowlist, and the admin emails. Add applications afterwards from
+[`/admin/applications`](#managing-applications). It generates an encryption key and writes the configuration to
 `~/.config/nicolabz-identity/identity.env` with mode `600`. Use
 `./ops/deploy-service.sh --help` for all options; `--configure-env` revisits
-the interactive configuration. Keeping the existing application list preserves
-its settings. Rebuilding the list replaces it, so re-enter every application
-and its options. Reconfiguration retains an existing encryption key.
+the interactive configuration. Reconfiguration retains an existing encryption key.
 
 The installer uses one container listening on port `3000`, published only as
 `127.0.0.1:3001` on the host. Nginx terminates HTTPS and proxies to that host
@@ -61,7 +59,7 @@ of mixing it with `127.0.0.1`.
 For an existing reverse proxy without the installer-managed Quadlet, prepare
 `~/.config/nicolabz-identity/identity.env` from
 `ops/production.env.example`. Restrict it to the deploying user, set the
-Google credentials and client applications, and set
+Google credentials and `ADMIN_EMAILS`, and set
 `TOKEN_ENCRYPTION_KEY_BASE64` to a new key from `npm run secret` **only for a
 new installation**. Do not replace the key of an existing installation.
 Keep `PORT=3000`: `3001` is the published host port, not the container port.
@@ -166,6 +164,37 @@ ADMIN_EMAILS=admin@example.org
 
 No additional Google redirect URI is required.
 
+## Managing Applications
+
+Admins listed in `ADMIN_EMAILS` manage the authorized applications at
+`/admin/applications`. Changes are stored in SQLite and apply immediately,
+without a restart.
+
+| Setting | Rule |
+| --- | --- |
+| ID | Lowercase letter, then up to 39 characters among `a-z`, `0-9`, `_`, `-`. Immutable: it names the Drive files. `demo` is reserved |
+| Origins | Exact origins without a path, each used by one application. HTTPS only in production; `http://localhost` is accepted in development. The `PUBLIC_BASE_URL` origin is reserved |
+| `requiresDrive` | Requests Drive at the next login; existing sessions are unchanged |
+| `multiple` | Enables named JSON files. Disabling it blocks access without deleting files |
+
+Revoking an application refuses its logins and API requests at once, including
+Google logins in progress. It does not delete Drive files or end user sessions,
+which are shared by all applications. Reauthorizing restores the same settings.
+A revoked application keeps its ID and origins reserved, and there is no
+permanent deletion, so that another application cannot take over its files.
+
+### Migrating from CLIENT_APPS_JSON
+
+The first start that creates the applications table (SQLite schema version 2)
+imports `CLIENT_APPS_JSON` once, if it is set. Later values are ignored, and the
+service logs a reminder while the variable is present. It must still be valid
+if present; remove it once the new version is confirmed.
+
+Back up SQLite before this update: earlier versions refuse to open a migrated
+database. To roll back, restore that backup and keep `CLIENT_APPS_JSON` in the
+environment. Without `ADMIN_EMAILS`, imported applications keep working but
+cannot be changed.
+
 ## Google Cloud
 
 Configure the Google OAuth consent screen and a **Web application** OAuth
@@ -194,18 +223,10 @@ Cloud project.
 
 ## Per-Application Drive Policy
 
-`CLIENT_APPS_JSON` is the server-side allowlist of application IDs and browser
-origins. An optional boolean `requiresDrive` controls whether the app's initial
-Google login also requests the Drive `appDataFolder` scope:
-
-```dotenv
-CLIENT_APPS_JSON=[{"id":"pecule","origins":["https://pecule.nicolabz.dev"],"requiresDrive":true},{"id":"batch","origins":["https://batch.nicolabz.dev"]}]
-```
-
-In this example, Pécule requests Google identity and Drive access together;
-Batch requests identity only. Omitting `requiresDrive` is equivalent to
-`false`, preserving existing configurations and identity-only login behavior.
-The value must be a JSON boolean, not a string. The browser continues to send
+Each application's `requiresDrive` setting, edited in
+[Managing Applications](#managing-applications), controls whether its initial
+Google login also requests the Drive `appDataFolder` scope. It is off by
+default, which requests identity only. The browser continues to send
 the same `app` and `return_to` parameters; it cannot enable or disable Drive.
 The internal `demo` app is not part of this setting.
 
@@ -233,12 +254,11 @@ Drive documents. An externally revoked or expired token can be reauthorized
 through the separate Drive flow.
 
 Login and authorization do not synchronize application data. Sync occurs
-only when a client explicitly calls the sync API. No schema migration is
-required, and existing encrypted credentials and sync documents remain in
+only when a client explicitly calls the sync API. Existing encrypted credentials and sync documents remain in
 place when the policy is changed.
 
-After changing the environment configuration, restart or redeploy the server.
-Keep the same OAuth client, callback URLs, SQLite database, and encryption key.
+After changing the environment configuration, restart or redeploy the server;
+application settings do not need it. Keep the same OAuth client, callback URLs, SQLite database, and encryption key.
 
 ## Application Integration
 
@@ -267,8 +287,8 @@ separately. JSON examples are illustrative, not live service data.
 - **Public** routes do not require a session.
 - **Session** means an authenticated session cookie. Browser API calls from
   an application should use `credentials: 'include'`.
-- **Allowed origin** means the request's `Origin` must be registered in
-  `CLIENT_APPS_JSON` or be the reserved `PUBLIC_BASE_URL` origin for the demo.
+- **Allowed origin** means the request's `Origin` must belong to an
+  authorized application or be the reserved `PUBLIC_BASE_URL` origin for the demo.
   For sync routes, the origin must belong to the requested `appId`.
 - **Service origin** means the exact `PUBLIC_BASE_URL` origin, not another
   registered application's origin.
@@ -318,11 +338,17 @@ These routes exist only when `ADMIN_EMAILS` is set.
 | Method | Path | Access | Response |
 | --- | --- | --- | --- |
 | GET | `/admin` | Public shell without account data | HTML admin page |
-| GET | `/admin/login` | Public | `302` to the Google login start, returning to `/admin` |
+| GET | `/admin/applications` | Public shell without application data | HTML application manager |
+| GET | `/admin/login` | Public | `302` to the Google login start, returning to `/admin`, or to `/admin/applications` with `?page=applications` |
 | GET | `/api/admin/users` | Admin session, service origin | `200` with `{"users":[...]}`, latest login first |
+| GET | `/api/admin/applications` | Admin session, service origin | `200` with `{"applications":[...]}`, including revoked ones |
+| POST | `/api/admin/applications` | Admin session, service origin | `{"id":"pecule","origins":["https://pecule.example.org"],"requiresDrive":true,"multiple":true}`; `201` with `{"application":{...}}` |
+| PATCH | `/api/admin/applications/:appId` | Admin session, service origin | Any of `origins`, `requiresDrive`, `multiple`, `revoked`; `200` with `{"application":{...}}` |
 
 Each user contains `id`, `email`, `name`, `firstLoginAt`, `lastLoginAt`
 (milliseconds since the Unix epoch), `hasActiveSession`, and `driveConnected`.
+Each application contains `id`, `origins`, `requiresDrive`, `multiple`,
+`createdAt`, `updatedAt`, and `revokedAt` (`null` when authorized).
 A signed-in account that is not an admin receives `403 ADMIN_REQUIRED`.
 Requests from other origins, including registered applications, receive
 `403 ORIGIN_FORBIDDEN`.
@@ -385,6 +411,7 @@ Application errors handled by the server return JSON in this shape:
 | Status | Code | Meaning |
 | --- | --- | --- |
 | 400 | `VALIDATION_FAILED` | Invalid request body or query parameters |
+| 400 | `INVALID_APPLICATION` | Invalid application ID, origin, or option |
 | 400 | `INVALID_SYNC_FILENAME` | Invalid named-file source or destination |
 | 400 | `GOOGLE_AUTH_DECLINED` | Google login or authorization was refused |
 | 401 | `UNAUTHENTICATED` | A required session is missing |
@@ -392,6 +419,7 @@ Application errors handled by the server return JSON in this shape:
 | 403 | `ORIGIN_FORBIDDEN` | The request origin is not allowed for the route |
 | 403 | `MULTIPLE_SYNC_DISABLED` | Multi-file mode is disabled for this app |
 | 404 | `UNKNOWN_APP` / `SYNC_FILE_NOT_FOUND` | App or named file not found |
+| 409 | `APPLICATION_EXISTS` / `ORIGIN_ALREADY_USED` / `RESERVED_APPLICATION` | Application ID or origin already used or reserved |
 | 409 | `SYNC_CONFLICT` | The supplied version is stale |
 | 409 | `SYNC_FILENAME_EXISTS` / `DUPLICATE_DRIVE_FILES` | Destination exists or Drive contains duplicate names |
 | 409 | `DRIVE_NOT_CONNECTED` / `DRIVE_RECONNECT_REQUIRED` / `DRIVE_ACCESS_DENIED` | Drive authorization is missing, expired, or denied |
@@ -406,19 +434,14 @@ Do not treat a failed or timed-out write as proof that Drive did not apply it.
 
 The server also provides `GET /home/home.css`, `/home/home.js`, `/home/admin-menu.js`,
 `/demo/demo.css`, `/demo/demo.js`, `/favicon.svg`, `/theme/theme.css`,
-`/theme/theme.js`, and `/theme/lucide-license.txt`. `/admin/admin.css` and
-`/admin/admin.js` are served only when `ADMIN_EMAILS` is set.
+`/theme/theme.js`, and `/theme/lucide-license.txt`. `/admin/admin.css`,
+`/admin/admin.js`, and `/admin/applications.js` are served only when `ADMIN_EMAILS` is set.
 
 ## Multiple JSON Files
 
-Set `multiple` to `true` for each application that needs multiple files:
-
-```dotenv
-CLIENT_APPS_JSON=[{"id":"pecule","origins":["https://pecule.nicolabz.dev"],"requiresDrive":true,"multiple":true},{"id":"batch","origins":["https://batch.nicolabz.dev"],"multiple":false}]
-```
-
-The option must be a boolean; omitted or `false` disables the new routes.
-It is independent of `requiresDrive`: an app can request Drive during login
+Enable `multiple` for each application that needs several files, in
+[Managing Applications](#managing-applications). It is off by default, which
+disables the named-file routes. It is independent of `requiresDrive`: an app can request Drive during login
 or use the existing separate Drive authorization flow.
 
 The routes and access requirements are listed under
