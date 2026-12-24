@@ -32,6 +32,8 @@ export function createAuthService({ config, repo, google, clock = () => Date.now
         requireCondition(currentUser?.id === flow.userId, 401, 'SESSION_CHANGED', 'La session a changé pendant la connexion Drive.');
       }
       const result = await google.exchangeCode(flow, code);
+      // L'application a pu être révoquée ou modifiée pendant le passage par Google.
+      validateReturnUrl(config.clientApps, flow.appId, flow.returnTo);
       let sessionToken = null;
       if (type === 'login') {
         if (config.allowedEmails.size && !config.allowedEmails.has(result.user.email.toLowerCase())) {

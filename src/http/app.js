@@ -11,7 +11,7 @@ import { registerThemeRoutes } from './theme/routes.js';
 import { registerDemoTextRoutes } from './demo/text-routes.js';
 import { cookieSettings, setSessionCookie, clearSessionCookie, setFlowCookie, clearFlowCookie } from './cookies.js';
 
-export async function createApp({ config, repo, auth, google, sync, drive, database }) {
+export async function createApp({ config, repo, auth, google, sync, drive, database, clientAppRegistry }) {
   const app = Fastify({
     logger: { redact: ['req.headers.authorization', 'req.headers.cookie', 'res.headers.set-cookie'] },
     disableRequestLogging: true, // Évite de journaliser les codes OAuth dans les URLs de callback.
@@ -115,7 +115,7 @@ export async function createApp({ config, repo, auth, google, sync, drive, datab
   registerDemoRoutes(app, config.publicBaseUrl);
   registerDemoTextRoutes(app, { config, drive, requireUser });
   if (config.adminEmails.size) {
-    registerAdminRoutes(app, { config, repo, requireUser, isAdmin, requireServiceOrigin });
+    registerAdminRoutes(app, { config, repo, clientAppRegistry, requireUser, isAdmin, requireServiceOrigin });
   }
 
   app.get('/health', async () => {

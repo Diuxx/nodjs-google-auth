@@ -2,6 +2,13 @@ import { hashToken } from '../lib/crypto.js';
 
 export function createRepositories(db, clock = () => Date.now()) {
   const now = () => clock();
+
+  function saveClientAppOrigins(appId, origins) {
+    db.prepare('DELETE FROM client_app_origins WHERE app_id=?').run(appId);
+    const insert = db.prepare('INSERT INTO client_app_origins (origin, app_id) VALUES (?, ?)');
+    for (const origin of origins) insert.run(origin, appId);
+  }
+
   return {
     statistics: {
       overview() {
@@ -64,6 +71,39 @@ export function createRepositories(db, clock = () => Date.now()) {
         return db.prepare(`DELETE FROM oauth_flows WHERE state_hash=? RETURNING
           browser_hash AS browserHash, flow_type AS type, app_id AS appId, return_to AS returnTo,
           code_verifier AS codeVerifier, nonce, user_id AS userId, expires_at AS expiresAt`).get(hashToken(state));
+      }
+    },
+    clientApps: {
+      list() {
+        const originsByApp = new Map();
+        for (const { appId, origin } of db.prepare('SELECT app_id AS appId, origin FROM client_app_origins ORDER BY rowid').all()) {
+          originsByApp.set(appId, [...(originsByApp.get(appId) ?? []), origin]);
+        }
+        return db.prepare(`SELECT id, requires_drive AS requiresDrive, multiple, created_at AS createdAt,
+          updated_at AS updatedAt, revoked_at AS revokedAt FROM client_apps ORDER BY id`).all()
+          .map(app => ({
+            ...app,
+            origins: originsByApp.get(app.id) ?? [],
+            requiresDrive: Boolean(app.requiresDrive),
+            multiple: Boolean(app.multiple)
+          }));
+      },
+      create(app) {
+        db.transaction(() => {
+          db.prepare(`INSERT INTO client_apps (id, requires_drive, multiple, created_at, updated_at)
+            VALUES (?, ?, ?, ?, ?)`).run(app.id, Number(app.requiresDrive), Number(app.multiple), now(), now());
+          saveClientAppOrigins(app.id, app.origins);
+        })();
+      },
+      update(app) {
+        db.transaction(() => {
+          db.prepare(`UPDATE client_apps SET requires_drive=@requiresDrive, multiple=@multiple, updated_at=@now,
+            revoked_at=CASE WHEN @revoked THEN COALESCE(revoked_at, @now) END WHERE id=@id`).run({
+            id: app.id, requiresDrive: Number(app.requiresDrive), multiple: Number(app.multiple),
+            revoked: Number(app.revoked), now: now()
+          });
+          saveClientAppOrigins(app.id, app.origins);
+        })();
       }
     },
     drive: {

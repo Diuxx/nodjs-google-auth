@@ -12,8 +12,10 @@ It is a web API, not a general-purpose OpenID Connect provider.
 
 - `src/server.js` composes configuration, SQLite repositories, Google OAuth,
   Drive access, synchronization, and Fastify HTTP routes.
-- `src/config.js` validates environment configuration. `CLIENT_APPS_JSON`
-  declares application IDs and allowed browser origins.
+- `src/config.js` validates environment configuration.
+- `src/lib/client-app-registry.js` manages application IDs, allowed browser
+  origins, and options. SQLite is the source of truth; admins edit it from
+  `/admin/applications`. `CLIENT_APPS_JSON` is only a one-time import.
 - `src/auth/` implements Google authorization-code flows, PKCE, identity
   verification, sessions, and Drive authorization.
 - `src/db/` owns the SQLite schema and repositories. Drive refresh tokens are
@@ -27,8 +29,8 @@ It is a web API, not a general-purpose OpenID Connect provider.
 
 ## Conventions and Constraints
 
-- Registered applications are configured server-side and are keyed by unique
-  IDs. Their origins must be exact and cannot be shared by other applications.
+- Registered applications are stored server-side and are keyed by unique,
+  immutable IDs. Revoked applications keep their ID and origins reserved. Their origins must be exact and cannot be shared by other applications.
 - The `demo` application ID and the API's public origin are reserved.
 - OAuth flows use `state`, `nonce`, PKCE, a browser-bound cookie, and a
   short-lived, one-use database record.

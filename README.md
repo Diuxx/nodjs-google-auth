@@ -9,7 +9,7 @@ service for authorized web applications.
 - Optional Drive authorization per application.
 - Versioned single- and multi-file JSON synchronization in each user's Drive.
 - A service dashboard and an interactive demo.
-- An optional read-only admin page listing signed-in accounts.
+- Admin pages to authorize or revoke applications and list signed-in accounts.
 
 ## Quick Start
 
@@ -31,7 +31,7 @@ For Debian or Ubuntu with rootless Podman and systemd, run as your normal SSH
 user. Replace the example domain and email with your own:
 
 ```sh
-# First deployment; prompts for Google credentials and application settings
+# First deployment; prompts for Google credentials and admin emails
 ./ops/deploy-service.sh --domain auth.example.org --email admin@example.org
 
 # Rebuild and restart after updating the project

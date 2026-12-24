@@ -1,5 +1,5 @@
 import path from 'node:path';
-import { parseClientApps, registerDemoApp } from './lib/client-apps.js';
+import { buildClientApps, parseClientAppList, registerDemoApp } from './lib/client-apps.js';
 import { createTokenCipher } from './lib/crypto.js';
 
 function parseEmailList(raw = '') {
@@ -20,7 +20,7 @@ function parseAdminEmails(raw, allowedEmails) {
 
 export function loadConfig(env = process.env) {
   const isProduction = env.NODE_ENV === 'production';
-  for (const key of ['GOOGLE_CLIENT_ID', 'GOOGLE_CLIENT_SECRET', 'TOKEN_ENCRYPTION_KEY_BASE64', 'CLIENT_APPS_JSON', 'PUBLIC_BASE_URL']) {
+  for (const key of ['GOOGLE_CLIENT_ID', 'GOOGLE_CLIENT_SECRET', 'TOKEN_ENCRYPTION_KEY_BASE64', 'PUBLIC_BASE_URL']) {
     if (!env[key] || env[key] === 'REMPLACER' || env[key].startsWith('REMPLACER.')) {
       throw new Error(`Configuration obligatoire manquante : ${key}`);
     }
@@ -32,7 +32,9 @@ export function loadConfig(env = process.env) {
       publicBaseUrl.username || publicBaseUrl.password) {
     throw new Error('PUBLIC_BASE_URL doit être une origine valide, HTTPS en production.');
   }
-  const clientApps = parseClientApps(env.CLIENT_APPS_JSON, isProduction);
+  // Importées dans SQLite au premier démarrage seulement ; la base fait foi ensuite.
+  const importedClientApps = env.CLIENT_APPS_JSON ? parseClientAppList(env.CLIENT_APPS_JSON) : [];
+  const clientApps = buildClientApps(importedClientApps, isProduction);
   registerDemoApp(clientApps, publicBaseUrl.origin);
   const days = Number(env.SESSION_DAYS ?? 14);
   if (!Number.isInteger(days) || days < 1 || days > 90) throw new Error('SESSION_DAYS doit être compris entre 1 et 90.');
@@ -49,6 +51,6 @@ export function loadConfig(env = process.env) {
     sessionDurationMs: days * 24 * 60 * 60 * 1000,
     allowedEmails,
     adminEmails: parseAdminEmails(env.ADMIN_EMAILS, allowedEmails),
-    clientApps, cipher
+    importedClientApps, clientApps, cipher
   };
 }
