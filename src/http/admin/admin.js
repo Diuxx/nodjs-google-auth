@@ -2,16 +2,14 @@ const ui = {
   message: document.querySelector('#message'),
   login: document.querySelector('#login'),
   refresh: document.querySelector('#refresh'),
-  logout: document.querySelector('#logout'),
   accounts: document.querySelector('#accounts'),
   rows: document.querySelector('#accounts-rows')
 };
 const dateFormatter = new Intl.DateTimeFormat('fr-FR', { dateStyle: 'medium', timeStyle: 'short' });
 
-function show({ message, login = false, logout = false, refresh = false, accounts = false }) {
+function show({ message, login = false, refresh = false, accounts = false }) {
   ui.message.textContent = message;
   ui.login.hidden = !login;
-  ui.logout.hidden = !logout;
   ui.refresh.hidden = !refresh;
   ui.accounts.hidden = !accounts;
   if (!accounts) ui.rows.replaceChildren();
@@ -49,7 +47,7 @@ function showError(code) {
   if (code === 'UNAUTHENTICATED') {
     show({ message: 'Connectez-vous avec un compte administrateur.', login: true });
   } else if (code === 'ADMIN_REQUIRED') {
-    show({ message: 'Ce compte n’est pas administrateur. Déconnectez-vous pour en utiliser un autre.', logout: true });
+    show({ message: 'Ce compte n’est pas administrateur. Déconnectez-vous depuis le menu utilisateur pour en utiliser un autre.' });
   } else {
     show({ message: 'Impossible de charger les comptes.', refresh: true });
   }
@@ -68,7 +66,7 @@ async function loadAccounts() {
     const count = result.users.length;
     show({
       message: `${count} compte${count > 1 ? 's' : ''}, du plus récemment connecté au plus ancien.`,
-      refresh: true, logout: true, accounts: true
+      refresh: true, accounts: true
     });
   } catch {
     showError();
@@ -77,21 +75,7 @@ async function loadAccounts() {
   }
 }
 
-async function logout() {
-  ui.logout.disabled = true;
-  try {
-    const response = await fetch('/api/logout', { method: 'POST' });
-    if (!response.ok) throw new Error(`HTTP ${response.status}`);
-    await loadAccounts();
-  } catch {
-    ui.message.textContent = 'Déconnexion impossible.';
-  } finally {
-    ui.logout.disabled = false;
-  }
-}
-
 ui.refresh.addEventListener('click', loadAccounts);
-ui.logout.addEventListener('click', logout);
 
 // Le retour OAuth ajoute ?auth=connected, qui ne prouve pas la connexion.
 const url = new URL(location.href);

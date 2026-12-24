@@ -136,7 +136,8 @@ test('Le menu d’administration est signalé au seul administrateur, depuis le 
 
   for (const url of ['/', '/demo']) {
     const page = await app.inject({ method: 'GET', url });
-    assert.match(page.body, /<a id="admin-link"[^>]* href="\/admin" hidden>/);
-    assert.match(page.body, /src="\/home\/admin-menu\.js"/);
+    for (const path of ['/admin', '/admin/applications', '/admin/access']) {
+      assert.ok(page.body.includes(`<a class="nz-nav-link" href="${path}" data-admin hidden>`));
+    }
   }
 });

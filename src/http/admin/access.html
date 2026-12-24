@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="fr" data-theme="light">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="color-scheme" content="light dark">
+  <meta name="theme-color" content="#FAFAF8">
+  <meta name="robots" content="noindex">
+  <title>Nicolabz Identity · Accès aux données</title>
+  <!-- layout:head -->
+  <link rel="stylesheet" href="/home/home.css">
+  <link rel="stylesheet" href="/admin/admin.css">
+  <script src="/admin/access.js" type="module"></script>
+</head>
+<body class="nz-base">
+  <div class="nz-app-shell">
+    <!-- layout:header -->
+
+    <main class="nz-main">
+      <div class="nz-page-header">
+        <div>
+          <h1>Accès aux données</h1>
+          <p id="message" role="status">Chargement…</p>
+        </div>
+        <div class="nz-page-actions">
+          <a id="login" class="nz-button nz-button-primary" href="/admin/login?page=access" hidden>Continuer avec Google</a>
+          <button id="add" class="nz-button nz-button-secondary" type="button" hidden>Créer un jeton</button>
+          <button id="refresh" class="nz-button nz-button-secondary" type="button" hidden>Actualiser</button>
+        </div>
+      </div>
+
+      <section id="tokens" class="detail-panel accounts" aria-labelledby="tokens-title" hidden>
+        <div class="section-heading">
+          <h2 id="tokens-title">Jetons de lecture</h2>
+        </div>
+        <div class="table-scroll" role="region" aria-labelledby="tokens-title" tabindex="0">
+          <table>
+            <thead>
+              <tr>
+                <th scope="col">Nom</th>
+                <th scope="col">Applications</th>
+                <th scope="col">Création</th>
+                <th scope="col">Expiration</th>
+                <th scope="col">Dernière utilisation</th>
+                <th scope="col">Actions</th>
+              </tr>
+            </thead>
+            <tbody id="tokens-rows"></tbody>
+          </table>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <dialog id="editor" class="admin-dialog" aria-labelledby="editor-title">
+    <form id="editor-form">
+      <h2 id="editor-title">Créer un jeton</h2>
+      <p class="dialog-text">Il permet à un programme de lire vos données, sans pouvoir les modifier.</p>
+      <label for="token-name">Nom</label>
+      <input id="token-name" name="name" required maxlength="60" autocomplete="off" placeholder="Cortex">
+      <fieldset class="app-choices">
+        <legend>Applications lisibles</legend>
+        <div id="token-apps"></div>
+      </fieldset>
+      <label for="token-expiry">Expiration</label>
+      <select id="token-expiry" name="expiry">
+        <option value="90">Dans 90 jours</option>
+        <option value="365" selected>Dans un an</option>
+        <option value="">Jamais</option>
+      </select>
+      <p id="editor-error" class="form-error" role="alert" hidden></p>
+      <div class="actions">
+        <button class="button primary" type="submit">Créer</button>
+        <button class="count-button" type="button" data-close>Annuler</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="created" class="admin-dialog" aria-labelledby="created-title">
+    <h2 id="created-title">Jeton créé</h2>
+    <p class="dialog-text">Ce jeton ne sera plus affiché.</p>
+    <label for="created-token">Jeton</label>
+    <input id="created-token" class="token-value" readonly autocomplete="off" spellcheck="false">
+    <p id="copy-status" class="field-help" role="status"></p>
+    <div class="actions">
+      <button id="copy" class="button primary" type="button">Copier</button>
+      <button class="count-button" type="button" data-close>Fermer</button>
+    </div>
+  </dialog>
+
+  <dialog id="deletion" class="admin-dialog" aria-labelledby="deletion-title">
+    <form id="deletion-form">
+      <h2 id="deletion-title">Supprimer le jeton</h2>
+      <p id="deletion-text" class="dialog-text"></p>
+      <p id="deletion-error" class="form-error" role="alert" hidden></p>
+      <div class="actions">
+        <button class="button danger" type="submit">Supprimer</button>
+        <button class="count-button" type="button" data-close>Annuler</button>
+      </div>
+    </form>
+  </dialog>
+</body>
+</html>

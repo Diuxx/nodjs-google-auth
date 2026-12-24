@@ -152,8 +152,8 @@ ADMIN_EMAILS=admin@example.org
 
 - The page shows each account's email, name, first and latest login, whether it
   has an unexpired session, and whether a Drive credential is stored.
-- After an admin signs in, an **Administration** menu link to `/admin` appears
-  on the home page and `/demo`. Other visitors do not see it.
+- After an admin signs in, **Comptes**, **Applications**, and **Accès** links
+  appear in the header of the home page and `/demo`. Other visitors do not see them.
 - Refused logins are not recorded, and the application used is not tracked.
 - When `ADMIN_EMAILS` is empty or absent, the admin routes are not registered
   and return `404`.
@@ -194,6 +194,56 @@ Back up SQLite before this update: earlier versions refuse to open a migrated
 database. To roll back, restore that backup and keep `CLIENT_APPS_JSON` in the
 environment. Without `ADMIN_EMAILS`, imported applications keep working but
 cannot be changed.
+
+## Exporting Data
+
+A program without a browser or a signed-in user, such as a scheduled job, can
+download all the JSON documents of an application with an export token. Access is
+read-only and limited to the data of the admin who created the token; nobody can
+export another account's data.
+
+Create a token at `/admin/access`: give it a name, select one or more authorized
+applications, and choose when it expires. The token starts with `nzx_` and is
+displayed once; only its hash is stored. It cannot be edited: delete it and create
+another to change its applications. Each account can have up to 10 tokens. The page
+shows the last use, to spot forgotten tokens.
+
+```sh
+read -rs TOKEN
+curl -sS -H "Authorization: Bearer $TOKEN" https://auth.example.org/api/export/pecule
+```
+
+```json
+{
+  "appId": "pecule",
+  "exportedAt": "2026-12-24T07:00:00.000Z",
+  "files": [
+    { "name": null, "version": 42, "updatedAt": "2026-12-23T21:10:00.000Z", "data": {} },
+    { "name": "2026-12.json", "version": 3, "updatedAt": "2026-12-23T21:12:00.000Z", "data": {} }
+  ]
+}
+```
+
+- `name` is `null` for the single document, listed first. Named files follow in
+  alphabetical order, even when `multiple` is disabled. `files` is empty when
+  nothing is stored.
+- The export contains the last synchronized data, not necessarily today's. Check
+  each `updatedAt` and report data that is too old.
+- If one file cannot be read, the whole export fails: there is no partial result.
+  Each file is consistent with its own version, without a lock across files.
+- Limits: 200 files, 50 MiB, 35 seconds, and one export at a time per token.
+- A token stops working when it expires or is deleted, or when its account is
+  removed from `ADMIN_EMAILS` or `ALLOWED_EMAILS`. Revoking an application blocks
+  its export; reauthorizing it restores access.
+- Session cookies are ignored, and CORS does not allow the `Authorization` header,
+  so web pages cannot use this route.
+
+The owner's Drive authorization must stay valid. While the Google consent screen
+is in testing mode, it generally expires after 7 days; exports then return
+`409 DRIVE_RECONNECT_REQUIRED` until the owner reconnects Drive.
+
+Export tokens use SQLite schema version 3. Back up SQLite before this update:
+earlier versions refuse to open a migrated database.
 
 ## Google Cloud
 
@@ -292,6 +342,8 @@ separately. JSON examples are illustrative, not live service data.
   For sync routes, the origin must belong to the requested `appId`.
 - **Service origin** means the exact `PUBLIC_BASE_URL` origin, not another
   registered application's origin.
+- **Export token** means an `Authorization: Bearer nzx_...` header. See
+  [Exporting Data](#exporting-data).
 - **Drive** means a stored Drive credential for the signed-in user; an expired
   or revoked authorization can still require reconnection.
 - **Multi** additionally requires `multiple: true` for that application.
@@ -339,16 +391,25 @@ These routes exist only when `ADMIN_EMAILS` is set.
 | --- | --- | --- | --- |
 | GET | `/admin` | Public shell without account data | HTML admin page |
 | GET | `/admin/applications` | Public shell without application data | HTML application manager |
-| GET | `/admin/login` | Public | `302` to the Google login start, returning to `/admin`, or to `/admin/applications` with `?page=applications` |
+| GET | `/admin/access` | Public shell without token data | HTML export token manager |
+| GET | `/admin/login` | Public | `302` to the Google login start, returning to `/admin`, or to `/admin/applications` with `?page=applications`, or to `/admin/access` with `?page=access` |
 | GET | `/api/admin/users` | Admin session, service origin | `200` with `{"users":[...]}`, latest login first |
 | GET | `/api/admin/applications` | Admin session, service origin | `200` with `{"applications":[...]}`, including revoked ones |
 | POST | `/api/admin/applications` | Admin session, service origin | `{"id":"pecule","origins":["https://pecule.example.org"],"requiresDrive":true,"multiple":true}`; `201` with `{"application":{...}}` |
 | PATCH | `/api/admin/applications/:appId` | Admin session, service origin | Any of `origins`, `requiresDrive`, `multiple`, `revoked`; `200` with `{"application":{...}}` |
+| GET | `/api/admin/export-tokens` | Admin session, service origin | `200` with `{"exportTokens":[...]}`, only those of the signed-in admin |
+| POST | `/api/admin/export-tokens` | Admin session, service origin | `{"name":"Cortex","apps":["pecule"],"expiresInDays":365}`; `201` with `{"token":"nzx_...","exportToken":{...}}` |
+| DELETE | `/api/admin/export-tokens/:id` | Admin session, service origin | `200` with `{"ok":true}`; `404` for another admin's token |
+| GET | `/api/export/:appId` | Export token, Drive | `200` with every document of the application |
 
 Each user contains `id`, `email`, `name`, `firstLoginAt`, `lastLoginAt`
 (milliseconds since the Unix epoch), `hasActiveSession`, and `driveConnected`.
 Each application contains `id`, `origins`, `requiresDrive`, `multiple`,
 `createdAt`, `updatedAt`, and `revokedAt` (`null` when authorized).
+Each export token contains `id`, `name`, `apps`, `createdAt`, `expiresAt` (`null`
+when permanent), and `lastUsedAt` (`null` when never used). On creation, `name` has
+1–60 characters, `apps` lists 1–20 distinct authorized applications, and
+`expiresInDays` is 1–3650, `null` for no expiration, or 365 when omitted.
 A signed-in account that is not an admin receives `403 ADMIN_REQUIRED`.
 Requests from other origins, including registered applications, receive
 `403 ORIGIN_FORBIDDEN`.
@@ -415,27 +476,44 @@ Application errors handled by the server return JSON in this shape:
 | 400 | `INVALID_SYNC_FILENAME` | Invalid named-file source or destination |
 | 400 | `GOOGLE_AUTH_DECLINED` | Google login or authorization was refused |
 | 401 | `UNAUTHENTICATED` | A required session is missing |
+| 401 | `INVALID_EXPORT_TOKEN` | The export token is missing, unknown, deleted, or expired, or its account is no longer an allowed admin |
 | 403 | `ADMIN_REQUIRED` | The signed-in account is not listed in `ADMIN_EMAILS` |
+| 403 | `EXPORT_NOT_ALLOWED` | The application is unknown, revoked, or not selected for this export token |
 | 403 | `ORIGIN_FORBIDDEN` | The request origin is not allowed for the route |
 | 403 | `MULTIPLE_SYNC_DISABLED` | Multi-file mode is disabled for this app |
 | 404 | `UNKNOWN_APP` / `SYNC_FILE_NOT_FOUND` | App or named file not found |
+| 404 | `EXPORT_TOKEN_NOT_FOUND` | No such token for the signed-in admin |
+| 409 | `EXPORT_TOKEN_LIMIT` | The account already has 10 export tokens |
 | 409 | `APPLICATION_EXISTS` / `ORIGIN_ALREADY_USED` / `RESERVED_APPLICATION` | Application ID or origin already used or reserved |
 | 409 | `SYNC_CONFLICT` | The supplied version is stale |
 | 409 | `SYNC_FILENAME_EXISTS` / `DUPLICATE_DRIVE_FILES` | Destination exists or Drive contains duplicate names |
 | 409 | `DRIVE_NOT_CONNECTED` / `DRIVE_RECONNECT_REQUIRED` / `DRIVE_ACCESS_DENIED` | Drive authorization is missing, expired, or denied |
 | 413 | `PAYLOAD_TOO_LARGE` / `TEXT_FILE_TOO_LARGE` | The applicable request or text content limit was exceeded |
+| 413 | `EXPORT_TOO_LARGE` | The export exceeds 200 files or 50 MiB |
+| 429 | `EXPORT_IN_PROGRESS` | An export is already running with this token |
 | 502 | `DRIVE_API_FAILED` / `GOOGLE_NETWORK_FAILED` | Google Drive failed or could not be reached |
+| 504 | `EXPORT_TIMEOUT` | The export took more than 35 seconds |
 
 `UNKNOWN_APP` may also be a `400` when starting an OAuth flow with an
-undeclared app. Other OAuth, validation, and provider errors can also occur.
+undeclared app or creating an export token. Other OAuth, validation, and provider errors can also occur.
 Do not treat a failed or timed-out write as proof that Drive did not apply it.
 
 ### Static assets
 
-The server also provides `GET /home/home.css`, `/home/home.js`, `/home/admin-menu.js`,
-`/demo/demo.css`, `/demo/demo.js`, `/favicon.svg`, `/theme/theme.css`,
-`/theme/theme.js`, and `/theme/lucide-license.txt`. `/admin/admin.css`,
-`/admin/admin.js`, and `/admin/applications.js` are served only when `ADMIN_EMAILS` is set.
+The server also provides `/favicon.svg`, `/home/*`, `/demo/*`, and `/layout/*`
+styles and scripts, and the design system files under `/theme/*`. `/admin/*`
+assets are served only when `ADMIN_EMAILS` is set.
+
+### Design system
+
+All pages share the header in `src/http/layout/` and follow the application shell
+of [nicolabz-design-system](https://github.com/Diuxx/nicolabz-design-system). Its
+files are copied, unmodified, into `src/http/theme/nicolabz/`, because it is not
+published to npm. To update them from a local checkout:
+
+```sh
+npm run sync:design-system -- ../nicolabz-design-system
+```
 
 ## Multiple JSON Files
 

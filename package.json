@@ -12,6 +12,7 @@
     "dev": "start http://localhost:3000 & node --env-file=.env --watch src/server.js",
     "test": "node --test",
     "check": "node scripts/check-syntax.js",
+    "sync:design-system": "node scripts/sync-design-system.js",
     "secret": "node scripts/generate-secret.js"
   },
   "dependencies": {

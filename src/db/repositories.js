@@ -9,6 +9,10 @@ export function createRepositories(db, clock = () => Date.now()) {
     for (const origin of origins) insert.run(origin, appId);
   }
 
+  function findExportTokenApps(tokenId) {
+    return db.prepare('SELECT app_id FROM export_token_apps WHERE token_id=? ORDER BY app_id').pluck().all(tokenId);
+  }
+
   return {
     statistics: {
       overview() {
@@ -104,6 +108,33 @@ export function createRepositories(db, clock = () => Date.now()) {
           });
           saveClientAppOrigins(app.id, app.origins);
         })();
+      }
+    },
+    exportTokens: {
+      list(userId) {
+        return db.prepare(`SELECT id, name, created_at AS createdAt, expires_at AS expiresAt,
+          last_used_at AS lastUsedAt FROM export_tokens WHERE user_id=? ORDER BY id`).all(userId)
+          .map(token => ({ ...token, apps: findExportTokenApps(token.id) }));
+      },
+      create({ userId, name, tokenHash, apps, expiresAt }) {
+        return db.transaction(() => {
+          const id = db.prepare(`INSERT INTO export_tokens (user_id, name, token_hash, created_at, expires_at)
+            VALUES (?, ?, ?, ?, ?)`).run(userId, name, tokenHash, now(), expiresAt).lastInsertRowid;
+          const insertApp = db.prepare('INSERT INTO export_token_apps (token_id, app_id) VALUES (?, ?)');
+          for (const appId of apps) insertApp.run(id, appId);
+          return id;
+        })();
+      },
+      remove(userId, tokenId) {
+        return db.prepare('DELETE FROM export_tokens WHERE id=? AND user_id=?').run(tokenId, userId).changes > 0;
+      },
+      findByHash(tokenHash) {
+        const token = db.prepare(`SELECT id, user_id AS userId, expires_at AS expiresAt
+          FROM export_tokens WHERE token_hash=?`).get(tokenHash);
+        return token && { ...token, apps: findExportTokenApps(token.id) };
+      },
+      markUsed(tokenId) {
+        db.prepare('UPDATE export_tokens SET last_used_at=? WHERE id=?').run(now(), tokenId);
       }
     },
     drive: {

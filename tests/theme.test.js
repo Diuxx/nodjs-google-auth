@@ -1,76 +1,48 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
-import vm from 'node:vm';
+import { loadConfig } from '../src/config.js';
+import { createApp } from '../src/http/app.js';
 
-const themeScript = readFileSync(new URL('../src/http/theme/theme.js', import.meta.url), 'utf8');
+const PAGES = ['/', '/demo', '/admin', '/admin/applications', '/admin/access'];
 
-function createThemePage({ savedTheme = null, prefersDark = false } = {}) {
-  const attributes = new Map();
-  const listeners = new Map();
-  const storage = new Map(savedTheme ? [['nicolabz-theme', savedTheme]] : []);
-  const root = { dataset: { theme: 'light' } };
-  const button = {
-    addEventListener: (type, listener) => listeners.set(type, listener),
-    setAttribute: (name, value) => attributes.set(name, value)
-  };
-  const label = { textContent: '' };
-  const icon = { textContent: '' };
-  const themeColor = { setAttribute: (name, value) => attributes.set(`theme-color-${name}`, value) };
-  const mediaListeners = new Map();
-  const context = {
-    document: {
-      documentElement: root,
-      querySelector: selector => ({
-        '[data-theme-toggle]': button,
-        '[data-theme-label]': label,
-        '[data-theme-icon]': icon,
-        'meta[name="theme-color"]': themeColor
-      })[selector] ?? null
-    },
-    localStorage: {
-      getItem: key => storage.get(key) ?? null,
-      setItem: (key, value) => storage.set(key, value)
-    },
-    window: {
-      matchMedia: () => ({
-        matches: prefersDark,
-        addEventListener: (type, listener) => mediaListeners.set(type, listener)
-      })
-    }
-  };
-
-  vm.runInNewContext(themeScript, context);
-
-  return { root, button, label, icon, attributes, storage, listeners, mediaListeners };
+async function createTestApp(t) {
+  const config = loadConfig({
+    NODE_ENV: 'production', PUBLIC_BASE_URL: 'https://auth.example.org',
+    GOOGLE_CLIENT_ID: 'id.apps.googleusercontent.com', GOOGLE_CLIENT_SECRET: 'test-secret',
+    TOKEN_ENCRYPTION_KEY_BASE64: Buffer.alloc(32, 7).toString('base64'), ADMIN_EMAILS: 'admin@example.org'
+  });
+  const app = await createApp({ config, repo: {}, auth: {}, google: {}, sync: {}, drive: {}, database: {} });
+  t.after(() => app.close());
+  return url => app.inject({ method: 'GET', url });
 }
 
-test('Le thème suit les préférences système et permet de basculer puis mémoriser le choix', () => {
-  const page = createThemePage({ prefersDark: true });
-
-  assert.equal(page.root.dataset.theme, 'dark');
-  assert.equal(page.attributes.get('aria-pressed'), 'true');
-  assert.equal(page.label.textContent, 'Mode clair');
-  assert.equal(page.icon.textContent, '☀');
-  assert.equal(page.attributes.get('theme-color-content'), '#111513');
-
-  page.listeners.get('click')();
-
-  assert.equal(page.root.dataset.theme, 'light');
-  assert.equal(page.attributes.get('aria-pressed'), 'false');
-  assert.equal(page.label.textContent, 'Mode sombre');
-  assert.equal(page.storage.get('nicolabz-theme'), 'light');
+test('Toutes les pages partagent le header du design system et signalent la page courante', async t => {
+  const get = await createTestApp(t);
+  for (const url of PAGES) {
+    const { body } = await get(url);
+    assert.equal(body.match(/<header class="nz-header">/g).length, 1);
+    assert.doesNotMatch(body, /<!-- layout:/);
+    assert.deepEqual([...body.matchAll(/href="([^"]+)" aria-current="page"/g)].map(match => match[1]), [url]);
+    const links = [...body.matchAll(/class="nz-nav-link" href="([^"]+)"/g)].map(match => match[1]);
+    assert.deepEqual(links, PAGES);
+  }
 });
 
-test('Un choix mémorisé prévaut sur le système et les changements système restent suivis sans choix', () => {
-  const savedPage = createThemePage({ savedTheme: 'dark', prefersDark: false });
-  assert.equal(savedPage.root.dataset.theme, 'dark');
+test('La connexion depuis le header d’une page admin y revient', async t => {
+  const get = await createTestApp(t);
+  assert.match((await get('/')).body, /data-login href="\/demo\/login"/);
+  assert.match((await get('/admin/access')).body, /data-login href="\/admin\/login\?page=access"/);
+});
 
-  const systemPage = createThemePage({ prefersDark: false });
-  systemPage.mediaListeners.get('change')({ matches: true });
-  assert.equal(systemPage.root.dataset.theme, 'dark');
-
-  systemPage.listeners.get('click')();
-  systemPage.mediaListeners.get('change')({ matches: true });
-  assert.equal(systemPage.root.dataset.theme, 'light');
+test('Chaque ressource et chaque icône citée par les pages est servie', async t => {
+  const get = await createTestApp(t);
+  const sprite = (await get('/theme/icons.svg')).body;
+  for (const url of PAGES) {
+    const { body } = await get(url);
+    const assets = [...body.matchAll(/(?:src|<link[^>]*href)="([^"]+)"/g)].map(match => match[1]);
+    for (const asset of new Set(assets)) assert.equal((await get(asset)).statusCode, 200, asset);
+    for (const [, icon] of body.matchAll(/icons\.svg#([a-z0-9-]+)/g)) assert.ok(sprite.includes(`id="${icon}"`), icon);
+  }
+  // Importée par components.css.
+  assert.equal((await get('/theme/tables.css')).statusCode, 200);
 });

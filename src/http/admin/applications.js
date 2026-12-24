@@ -1,7 +1,7 @@
 const element = id => document.querySelector(`#${id}`);
 const ui = {
   message: element('message'), login: element('login'), add: element('add'),
-  refresh: element('refresh'), logout: element('logout'),
+  refresh: element('refresh'),
   applications: element('applications'), rows: element('applications-rows'),
   editor: element('editor'), editorForm: element('editor-form'), editorTitle: element('editor-title'),
   editorError: element('editor-error'), id: element('app-id'), origins: element('app-origins'),
@@ -13,10 +13,9 @@ const API_URL = '/api/admin/applications';
 // Application visée par la fenêtre ouverte ; null pour un ajout.
 let selectedApp = null;
 
-function show({ message, login = false, logout = false, refresh = false, applications = false }) {
+function show({ message, login = false, refresh = false, applications = false }) {
   ui.message.textContent = message;
   ui.login.hidden = !login;
-  ui.logout.hidden = !logout;
   ui.refresh.hidden = !refresh;
   ui.add.hidden = !applications;
   ui.applications.hidden = !applications;
@@ -27,7 +26,7 @@ function showLoadError(code) {
   if (code === 'UNAUTHENTICATED') {
     show({ message: 'Connectez-vous avec un compte administrateur.', login: true });
   } else if (code === 'ADMIN_REQUIRED') {
-    show({ message: 'Ce compte n’est pas administrateur. Déconnectez-vous pour en utiliser un autre.', logout: true });
+    show({ message: 'Ce compte n’est pas administrateur. Déconnectez-vous depuis le menu utilisateur pour en utiliser un autre.' });
   } else {
     show({ message: 'Impossible de charger les applications.', refresh: true });
   }
@@ -96,7 +95,7 @@ async function loadApplications() {
       message: result.applications.length
         ? `${active} application${active > 1 ? 's' : ''} autorisée${active > 1 ? 's' : ''}. Les changements s’appliquent immédiatement.`
         : 'Aucune application déclarée pour le moment.',
-      refresh: true, logout: true, applications: true
+      refresh: true, applications: true
     });
   } catch {
     showLoadError();
@@ -183,25 +182,11 @@ function submitDialog(dialog, form, errorMessage, action) {
   form.querySelector('[data-close]').addEventListener('click', () => dialog.close());
 }
 
-async function logout() {
-  ui.logout.disabled = true;
-  try {
-    const response = await fetch('/api/logout', { method: 'POST' });
-    if (!response.ok) throw new Error(`HTTP ${response.status}`);
-    await loadApplications();
-  } catch {
-    ui.message.textContent = 'Déconnexion impossible.';
-  } finally {
-    ui.logout.disabled = false;
-  }
-}
-
 submitDialog(ui.editor, ui.editorForm, ui.editorError, saveApplication);
 submitDialog(ui.revocation, ui.revocationForm, ui.revocationError,
   () => updateApplication(selectedApp, { revoked: true }));
 ui.add.addEventListener('click', () => openEditor());
 ui.refresh.addEventListener('click', loadApplications);
-ui.logout.addEventListener('click', logout);
 
 // Le retour OAuth ajoute ?auth=connected, qui ne prouve pas la connexion.
 const url = new URL(location.href);

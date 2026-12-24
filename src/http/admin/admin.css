@@ -1,4 +1,3 @@
-.admin { padding: 20px 0 30px; }
 .accounts { margin-top: 24px; }
 .table-scroll { overflow-x: auto; }
 table { width: 100%; border-collapse: collapse; font-size: 13px; }
@@ -8,19 +7,21 @@ td { font-variant-numeric: tabular-nums; }
 td:first-child { font-weight: 650; }
 .chip.inactive { background: var(--color-surface-muted); color: var(--color-text-secondary); }
 
-.admin-nav { display: flex; gap: 8px; }
-.admin-nav [aria-current="page"] { background: var(--color-surface-muted); }
 .row-actions .count-button + .count-button { margin-left: 8px; }
 
 .admin-dialog { width: min(480px, calc(100vw - 32px)); padding: 24px; border: 1px solid var(--color-border); border-radius: var(--radius-md); background: var(--color-surface); color: var(--color-text); }
 .admin-dialog::backdrop { background: rgb(0 0 0 / 45%); }
 .admin-dialog label { display: block; margin-top: 18px; font-size: 12px; font-weight: 650; }
-.admin-dialog input:not([type="checkbox"]), .admin-dialog textarea { width: 100%; margin-top: 6px; padding: 10px 12px; border: 1px solid var(--color-border); border-radius: var(--radius-sm); background: var(--color-background); color: var(--color-text); font-size: 13px; }
+.admin-dialog input:not([type="checkbox"]), .admin-dialog textarea, .admin-dialog select { width: 100%; margin-top: 6px; padding: 10px 12px; border: 1px solid var(--color-border); border-radius: var(--radius-sm); background: var(--color-background); color: var(--color-text); font-size: 13px; }
 .admin-dialog textarea { resize: vertical; }
 .admin-dialog input:disabled { color: var(--color-text-secondary); }
 .admin-dialog .checkbox { display: flex; align-items: center; gap: 8px; }
 .field-help, .dialog-text { margin: 6px 0 0; color: var(--color-text-secondary); font-size: 11px; line-height: 1.5; }
 .dialog-text { margin-top: 12px; font-size: 13px; }
-.form-error { margin: 16px 0 0; padding: 10px 12px; border-radius: var(--radius-sm); background: var(--color-danger-surface); color: var(--color-danger); font-size: 12px; overflow-wrap: anywhere; }
-.button.danger { border: 0; background: var(--color-danger-surface); color: var(--color-danger); cursor: pointer; }
+.form-error { margin: 16px 0 0; padding: 10px 12px; border-radius: var(--radius-sm); background: var(--color-error-surface); color: var(--color-error); font-size: 12px; overflow-wrap: anywhere; }
+.button.danger { border: 0; background: var(--color-error-surface); color: var(--color-error); cursor: pointer; }
 .admin-dialog .button.primary { border: 0; cursor: pointer; }
+.app-choices { margin: 18px 0 0; padding: 0; border: 0; }
+.app-choices legend { padding: 0; font-size: 12px; font-weight: 650; }
+.app-choices .checkbox { margin-top: 10px; font-weight: 500; }
+.admin-dialog .token-value { font-family: ui-monospace, SFMono-Regular, Consolas, monospace; }
