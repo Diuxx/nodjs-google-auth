@@ -3,7 +3,8 @@ import { readFileSync } from 'node:fs';
 const assets = [
   { route: '/', filename: 'index.html', contentType: 'text/html; charset=utf-8' },
   { route: '/home/home.css', filename: 'home.css', contentType: 'text/css; charset=utf-8' },
-  { route: '/home/home.js', filename: 'home.js', contentType: 'text/javascript; charset=utf-8' }
+  { route: '/home/home.js', filename: 'home.js', contentType: 'text/javascript; charset=utf-8' },
+  { route: '/home/admin-menu.js', filename: 'admin-menu.js', contentType: 'text/javascript; charset=utf-8' }
 ].map(asset => ({
   ...asset,
   content: readFileSync(new URL(asset.filename, import.meta.url))

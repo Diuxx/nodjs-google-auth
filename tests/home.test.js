@@ -66,7 +66,8 @@ test('La liste des interfaces présente les routes fonctionnelles et leurs méth
     'PUT /api/sync/:appId/files/:name', 'PATCH /api/sync/:appId/files/:name',
     'DELETE /api/sync/:appId/files/:name?version=N',
     'GET /demo', 'GET /demo/login', 'GET /demo/drive',
-    'POST /api/demo/text-file', 'POST /api/home/applications/:appId/file-count'
+    'POST /api/demo/text-file', 'GET /api/home/access', 'POST /api/home/applications/:appId/file-count',
+    'GET /admin', 'GET /admin/login', 'GET /api/admin/users'
   ]);
   assert.match(html, /multiple: true/);
 });

@@ -9,6 +9,7 @@ service for authorized web applications.
 - Optional Drive authorization per application.
 - Versioned single- and multi-file JSON synchronization in each user's Drive.
 - A service dashboard and an interactive demo.
+- An optional read-only admin page listing signed-in accounts.
 
 ## Quick Start
 
