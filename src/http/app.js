@@ -6,12 +6,13 @@ import { AppError, requireCondition } from '../lib/errors.js';
 import { requireAppOrigin } from '../lib/client-apps.js';
 import { registerAdminRoutes } from './admin/routes.js';
 import { registerDemoRoutes } from './demo/routes.js';
+import { registerExportRoutes } from './export/routes.js';
 import { registerHomeRoutes } from './home/routes.js';
 import { registerThemeRoutes } from './theme/routes.js';
 import { registerDemoTextRoutes } from './demo/text-routes.js';
 import { cookieSettings, setSessionCookie, clearSessionCookie, setFlowCookie, clearFlowCookie } from './cookies.js';
 
-export async function createApp({ config, repo, auth, google, sync, drive, database, clientAppRegistry }) {
+export async function createApp({ config, repo, auth, google, sync, drive, database, clientAppRegistry, exportTokens }) {
   const app = Fastify({
     logger: { redact: ['req.headers.authorization', 'req.headers.cookie', 'res.headers.set-cookie'] },
     disableRequestLogging: true, // Évite de journaliser les codes OAuth dans les URLs de callback.
@@ -42,12 +43,13 @@ export async function createApp({ config, repo, auth, google, sync, drive, datab
     return reply.code(500).send({ error: { code: 'INTERNAL_ERROR', message: 'Erreur interne du serveur.' } });
   });
 
+  function isAllowed(user) {
+    return !config.allowedEmails.size || config.allowedEmails.has(user.email.toLowerCase());
+  }
+
   function currentUser(request) {
     const user = repo.sessions.find(request.cookies[cookies.sessionName]);
-    if (user && config.allowedEmails.size && !config.allowedEmails.has(user.email.toLowerCase())) {
-      return undefined;
-    }
-    return user;
+    return user && isAllowed(user) ? user : undefined;
   }
 
   function requireUser(request) {
@@ -115,7 +117,8 @@ export async function createApp({ config, repo, auth, google, sync, drive, datab
   registerDemoRoutes(app, config.publicBaseUrl);
   registerDemoTextRoutes(app, { config, drive, requireUser });
   if (config.adminEmails.size) {
-    registerAdminRoutes(app, { config, repo, clientAppRegistry, requireUser, isAdmin, requireServiceOrigin });
+    registerAdminRoutes(app, { config, repo, clientAppRegistry, exportTokens, requireUser, isAdmin, requireServiceOrigin });
+    registerExportRoutes(app, { config, repo, sync, exportTokens, isAllowed, isAdmin });
   }
 
   app.get('/health', async () => {

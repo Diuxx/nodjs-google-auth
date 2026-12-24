@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import Database from 'better-sqlite3';
 
-const CURRENT_SCHEMA_VERSION = 2;
+const CURRENT_SCHEMA_VERSION = 3;
 
 function readMigration(filename) {
   return fs.readFileSync(new URL(`./migrations/${filename}`, import.meta.url), 'utf8');
@@ -44,6 +44,12 @@ export function openDatabase(filename, { importedClientApps = [] } = {}) {
       db.exec(readMigration('002-client-apps.sql'));
       importClientApps(db, importedClientApps);
       db.pragma('user_version = 2');
+    })();
+  }
+  if (version < 3) {
+    db.transaction(() => {
+      db.exec(readMigration('003-export-tokens.sql'));
+      db.pragma('user_version = 3');
     })();
   }
   return db;

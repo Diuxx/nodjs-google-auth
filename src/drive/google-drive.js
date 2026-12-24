@@ -21,10 +21,10 @@ export function createGoogleDrive({ config, repo, google, http = fetch }) {
     return google.oauthClientForDrive(config.cipher.decrypt(encrypted));
   }
 
-  async function request(userId, method, url, { body, contentType } = {}) {
+  async function request(userId, method, url, { body, contentType, client, signal } = {}) {
     let token;
     try {
-      ({ token } = await clientFor(userId).getAccessToken());
+      ({ token } = await (client ?? clientFor(userId)).getAccessToken());
     } catch (error) {
       if (error instanceof AppError) throw error;
       if (error?.message?.includes('invalid_grant')) {
@@ -42,7 +42,7 @@ export function createGoogleDrive({ config, repo, google, http = fetch }) {
           ...(contentType ? { 'Content-Type': contentType } : {})
         },
         ...(body === undefined ? {} : { body }),
-        signal: AbortSignal.timeout(20_000)
+        signal: AbortSignal.any([AbortSignal.timeout(20_000), ...(signal ? [signal] : [])])
       });
     } catch {
       throw new AppError(502, 'GOOGLE_NETWORK_FAILED', 'Google Drive est momentanément inaccessible.');
@@ -76,17 +76,17 @@ export function createGoogleDrive({ config, repo, google, http = fetch }) {
     return value.replace(/\\/g, '\\\\').replace(/'/g, "\\'");
   }
 
-  async function listEntries(userId, query) {
+  async function listEntries(userId, query, access) {
     const files = [];
     const seenPages = new Set();
     let pageToken;
     do {
       const params = new URLSearchParams({
         spaces: 'appDataFolder', q: query,
-        fields: 'nextPageToken,files(id,name)', pageSize: '1000'
+        fields: 'nextPageToken,files(id,name,size)', pageSize: '1000'
       });
       if (pageToken) params.set('pageToken', pageToken);
-      const response = await request(userId, 'GET', `${API_URL}?${params}`);
+      const response = await request(userId, 'GET', `${API_URL}?${params}`, access);
       if (!response.ok) throw driveError(response.status);
       const result = await response.json();
       if (!Array.isArray(result.files) || result.files.some(file =>
@@ -110,10 +110,10 @@ export function createGoogleDrive({ config, repo, google, http = fetch }) {
     return files[0]?.id ?? null;
   }
 
-  async function findAppFolder(userId, appId) {
+  async function findAppFolder(userId, appId, access) {
     const name = queryValue(`nicolabz.${appId}`);
     return uniqueEntry(await listEntries(userId,
-      `name = '${name}' and mimeType = '${FOLDER_MIME}' and 'appDataFolder' in parents and trashed = false`));
+      `name = '${name}' and mimeType = '${FOLDER_MIME}' and 'appDataFolder' in parents and trashed = false`, access));
   }
 
   async function createAppFolder(userId, appId) {
@@ -129,15 +129,15 @@ export function createGoogleDrive({ config, repo, google, http = fetch }) {
     return folder.id;
   }
 
-  async function listFolderFiles(userId, folderId, name = null) {
+  async function listFolderFiles(userId, folderId, name = null, access = {}) {
     const parent = queryValue(folderId);
     const nameFilter = name === null ? '' : ` and name = '${queryValue(name)}'`;
     return listEntries(userId,
-      `'${parent}' in parents and mimeType = '${JSON_MIME}' and trashed = false${nameFilter}`);
+      `'${parent}' in parents and mimeType = '${JSON_MIME}' and trashed = false${nameFilter}`, access);
   }
 
-  async function readDocument(userId, appId, fileId) {
-    const response = await request(userId, 'GET', `${API_URL}/${encodeURIComponent(fileId)}?alt=media`);
+  async function readDocument(userId, appId, fileId, access) {
+    const response = await request(userId, 'GET', `${API_URL}/${encodeURIComponent(fileId)}?alt=media`, access);
     if (response.status === 404) return null;
     let document;
     try { document = await response.json(); } catch {
@@ -152,7 +152,7 @@ export function createGoogleDrive({ config, repo, google, http = fetch }) {
     return document;
   }
 
-  async function findFile(userId, appId) {
+  async function findFile(userId, appId, access) {
     const name = queryValue(`nicolabz.${appId}.json`);
     const params = new URLSearchParams({
       spaces: 'appDataFolder',
@@ -160,7 +160,7 @@ export function createGoogleDrive({ config, repo, google, http = fetch }) {
       fields: 'nextPageToken,files(id,name,appProperties)',
       pageSize: '10'
     });
-    const response = await request(userId, 'GET', `${API_URL}?${params}`);
+    const response = await request(userId, 'GET', `${API_URL}?${params}`, access);
     if (!response.ok) throw driveError(response.status);
     const result = await response.json();
     const files = (result.files ?? []).filter(file => file.appProperties?.kind !== MULTI_JSON_KIND);
@@ -174,10 +174,10 @@ export function createGoogleDrive({ config, repo, google, http = fetch }) {
     return Boolean(await findFile(userId, appId));
   }
 
-  async function resolveFileId(userId, appId) {
+  async function resolveFileId(userId, appId, access) {
     const cachedId = repo.sync.getFileId(userId, appId);
     if (cachedId) return cachedId;
-    const fileId = await findFile(userId, appId);
+    const fileId = await findFile(userId, appId, access);
     if (fileId) repo.sync.saveFileId(userId, appId, fileId);
     return fileId;
   }
@@ -200,6 +200,11 @@ export function createGoogleDrive({ config, repo, google, http = fetch }) {
     const folderId = await findAppFolder(userId, appId);
     if (!folderId) return [];
     const files = await listFolderFiles(userId, folderId);
+    requireUniqueNames(files);
+    return files.map(file => file.name).sort();
+  }
+
+  function requireUniqueNames(files) {
     const names = new Set();
     for (const file of files) {
       if (names.has(file.name)) {
@@ -208,7 +213,65 @@ export function createGoogleDrive({ config, repo, google, http = fetch }) {
       }
       names.add(file.name);
     }
-    return [...names].sort();
+  }
+
+  /**
+   * Lecture groupée d'une application : le dossier n'est cherché qu'une fois et
+   * un seul jeton d'accès Google sert à tous les appels, que `signal` interrompt.
+   */
+  function openReader(userId, appId, signal) {
+    const access = { client: clientFor(userId), signal };
+
+    function fileEntry({ id, name, size }) {
+      const bytes = Number(size);
+      if (!/^\d+$/.test(size) || !Number.isSafeInteger(bytes)) {
+        throw new AppError(502, 'INVALID_DRIVE_RESPONSE', 'Taille de fichier Google Drive invalide.');
+      }
+      return { id, name, size: bytes };
+    }
+
+    async function findEntry(fileId) {
+      const response = await request(userId, 'GET',
+        `${API_URL}/${encodeURIComponent(fileId)}?fields=size`, access);
+      return response.status === 404 ? null
+        : fileEntry({ id: fileId, name: null, size: (await response.json()).size });
+    }
+
+    async function findSingleFile() {
+      let fileId = await resolveFileId(userId, appId, access);
+      if (!fileId) return null;
+      let entry = await findEntry(fileId);
+      if (!entry) {
+        // L'identifiant mémorisé peut désigner un fichier supprimé, puis recréé.
+        repo.sync.clearFileId(userId, appId);
+        fileId = await resolveFileId(userId, appId, access);
+        if (!fileId) return null;
+        entry = await findEntry(fileId);
+        if (!entry) throw new AppError(502, 'DRIVE_FILE_NOT_FOUND', 'Fichier Drive introuvable.');
+      }
+      return entry;
+    }
+
+    async function listNamedFiles() {
+      const folderId = await findAppFolder(userId, appId, access);
+      if (!folderId) return [];
+      const files = await listFolderFiles(userId, folderId, null, access);
+      requireUniqueNames(files);
+      return files.map(fileEntry);
+    }
+
+    return {
+      /** Fichiers et tailles, sans leur contenu ; `name` vaut null pour le fichier unique. */
+      async list() {
+        const [singleFile, namedFiles] = await Promise.all([findSingleFile(), listNamedFiles()]);
+        return singleFile ? [singleFile, ...namedFiles] : namedFiles;
+      },
+      async read(fileId) {
+        const document = await readDocument(userId, appId, fileId, access);
+        if (!document) throw new AppError(409, 'DRIVE_FILE_REMOVED', 'Fichier Drive supprimé pendant la lecture. Réessaie.');
+        return document;
+      }
+    };
   }
 
   async function readFile(userId, appId, name) {
@@ -276,5 +339,5 @@ export function createGoogleDrive({ config, repo, google, http = fetch }) {
     };
   }
 
-  return { read, write, listFiles, readFile, writeFile, renameFile, deleteFile, hasLegacyFile, createTextFile };
+  return { read, write, listFiles, openReader, readFile, writeFile, renameFile, deleteFile, hasLegacyFile, createTextFile };
 }

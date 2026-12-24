@@ -171,6 +171,11 @@
             <div class="endpoint-row"><span class="method write">POST</span><code>/api/home/applications/:appId/file-count</code><span class="endpoint-note">Privé</span></div>
           </details>
           <details class="endpoint-group">
+            <summary>Export des données</summary>
+            <p class="endpoint-help">Lecture seule pour les programmes, sans session. Le jeton se crée dans l’administration.</p>
+            <div class="endpoint-row"><span class="method">GET</span><code>/api/export/:appId</code><span class="endpoint-note">Jeton</span></div>
+          </details>
+          <details class="endpoint-group">
             <summary>Administration</summary>
             <p class="endpoint-help">Disponible uniquement si <code>ADMIN_EMAILS</code> est configuré. Les données exigent la session d’un administrateur.</p>
             <div class="endpoint-row"><span class="method">GET</span><code>/admin</code><span class="endpoint-note">Page</span></div>

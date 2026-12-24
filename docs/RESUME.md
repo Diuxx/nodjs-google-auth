@@ -11,7 +11,9 @@ per-application Google Drive authorization and explicit JSON synchronization.
   `requiresDrive` and multi-file sync option `multiple` default to `false`.
 - `src/auth/` handles authorization-code OAuth with `state`, `nonce`, PKCE,
   identity verification, and encrypted Drive refresh-token persistence.
-- `src/db/` stores users, client applications, opaque sessions, temporary OAuth flows, encrypted
+- `src/auth/export-tokens.js` manages hashed read-only tokens for
+  `GET /api/export/:appId`, limited to their owner's data and selected apps.
+- `src/db/` stores users, client applications, export tokens, opaque sessions, temporary OAuth flows, encrypted
   Drive credentials, and per-app Drive file IDs.
 - `src/drive/` reads and writes JSON in each user's Drive `appDataFolder`;
   multi-file apps use per-app folders.
@@ -19,7 +21,8 @@ per-application Google Drive authorization and explicit JSON synchronization.
   does not synchronize data.
 - `src/http/` provides Fastify routes, CORS/origin enforcement, cookies, the
   status page, the internal `/demo`, and the optional `/admin`
-  account list and `/admin/applications` manager, restricted to `ADMIN_EMAILS`.
+  account list, `/admin/applications` manager, and `/admin/access` export tokens,
+  restricted to `ADMIN_EMAILS`.
 
 Configuration is supplied through environment variables. `CLIENT_APPS_JSON` is
 imported once, when the applications table is created, then ignored. Tests use the Node.js built-in test runner (`npm test`).

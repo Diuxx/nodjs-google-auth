@@ -4,6 +4,7 @@ import { openDatabase } from './db/database.js';
 import { createRepositories } from './db/repositories.js';
 import { createGoogleAuth } from './auth/google-auth.js';
 import { createAuthService } from './auth/auth-service.js';
+import { createExportTokens } from './auth/export-tokens.js';
 import { createGoogleDrive } from './drive/google-drive.js';
 import { createSyncService } from './sync/sync-service.js';
 import { createApp } from './http/app.js';
@@ -17,14 +18,15 @@ const cleanupTimer = setInterval(repo.prune, 60 * 60 * 1000);
 cleanupTimer.unref();
 const google = createGoogleAuth(config);
 const auth = createAuthService({ config, repo, google });
+const exportTokens = createExportTokens({ config, repo });
 const drive = createGoogleDrive({ config, repo, google });
 const sync = createSyncService({ drive });
-const app = await createApp({ config, repo, auth, google, sync, drive, database, clientAppRegistry });
+const app = await createApp({ config, repo, auth, google, sync, drive, database, clientAppRegistry, exportTokens });
 if (config.importedClientApps.length) {
   app.log.warn('CLIENT_APPS_JSON n’est importé qu’une fois, à la création de la table des applications. Il est ignoré ensuite et peut être retiré.');
 }
 if (!config.adminEmails.size) {
-  app.log.warn('ADMIN_EMAILS est vide : la page d’administration des applications est indisponible.');
+  app.log.warn('ADMIN_EMAILS est vide : les pages d’administration et l’export des données sont indisponibles.');
 }
 
 let closing = false;
