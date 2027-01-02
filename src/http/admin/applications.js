@@ -6,6 +6,8 @@ const ui = {
   editor: element('editor'), editorForm: element('editor-form'), editorTitle: element('editor-title'),
   editorError: element('editor-error'), id: element('app-id'), origins: element('app-origins'),
   requiresDrive: element('app-requires-drive'), multiple: element('app-multiple'),
+  binary: element('app-binary'), binarySettings: element('binary-settings'), binarySize: element('binary-size'),
+  binaryTypes: [...document.querySelectorAll('[name="binary-type"]')],
   name: element('app-name'), description: element('app-description'),
   iconField: element('app-icon-field'), iconPreview: element('app-icon-preview'), iconFile: element('app-icon'),
   iconChoose: element('app-icon-choose'), iconRemove: element('app-icon-remove'),
@@ -103,6 +105,18 @@ function actionButton(text, style, app, onClick) {
   return button;
 }
 
+function fileSettings(app) {
+  const cell = cellWith(app.multiple ? 'Plusieurs JSON' : 'Un JSON');
+  if (app.binaryFiles) {
+    const summary = document.createElement('small');
+    summary.className = 'muted binary-summary';
+    const formats = ui.binaryTypes.filter(input => app.binaryTypes.includes(input.value));
+    summary.textContent = formats.map(input => input.labels[0].textContent).join(', ') + ' · ' + app.binaryMaxMiB + ' Mio';
+    cell.append(summary);
+  }
+  return cell;
+}
+
 function applicationRow(app) {
   const revoked = app.revokedAt !== null;
   const actions = document.createElement('div');
@@ -118,7 +132,7 @@ function applicationRow(app) {
     cellWith(app.description || badge('Description manquante', 'nz-badge-warning')),
     cellWith(...app.origins.map(originLine)),
     cellWith(app.requiresDrive ? 'Requis' : 'Facultatif'),
-    cellWith(app.multiple ? 'Multi-fichiers' : 'Fichier unique'),
+    fileSettings(app),
     cellWith(revoked ? badge('Révoquée', 'nz-badge-error') : badge('Autorisée', 'nz-badge-success')),
     cellWith(actions)
   );
@@ -200,6 +214,14 @@ function removeIcon() {
   ui.iconChoose.focus();
 }
 
+function updateBinaryFields() {
+  const enabled = ui.binary.checked;
+  ui.binarySettings.hidden = !enabled;
+  ui.binarySize.disabled = !enabled;
+  const missing = enabled && !ui.binaryTypes.some(input => input.checked);
+  ui.binaryTypes[0].setCustomValidity(missing ? 'Choisissez au moins un format.' : '');
+}
+
 function openEditor(app = null) {
   selectedApp = app;
   icon = { url: app && iconUrl(app), change: undefined };
@@ -214,7 +236,11 @@ function openEditor(app = null) {
     ui.origins.value = app.origins.join('\n');
     ui.requiresDrive.checked = app.requiresDrive;
     ui.multiple.checked = app.multiple;
+    ui.binary.checked = app.binaryFiles;
+    ui.binarySize.value = app.binaryMaxMiB;
+    for (const input of ui.binaryTypes) input.checked = app.binaryTypes.includes(input.value);
   }
+  updateBinaryFields();
   for (const input of ui.colors) input.checked = input.value === (app?.color ?? DEFAULT_COLOR);
   refreshPreview();
   ui.editor.showModal();
@@ -247,6 +273,11 @@ function saveApplication() {
   const settings = {
     name: ui.name.value.trim(), description: ui.description.value.trim(), color: selectedColor(),
     ...(icon.change === undefined ? {} : { icon: icon.change }),
+    binaryFiles: ui.binary.checked,
+    ...(ui.binary.checked ? {
+      binaryMaxMiB: ui.binarySize.valueAsNumber,
+      binaryTypes: ui.binaryTypes.filter(input => input.checked).map(input => input.value)
+    } : {}),
     origins: readOrigins(), requiresDrive: ui.requiresDrive.checked, multiple: ui.multiple.checked
   };
   return selectedApp
@@ -277,6 +308,8 @@ function submitDialog(dialog, form, errorMessage, action) {
 submitDialog(ui.editor, ui.editorForm, ui.editorError, saveApplication);
 submitDialog(ui.revocation, ui.revocationForm, ui.revocationError,
   () => updateApplication(selectedApp, { revoked: true }));
+ui.binary.addEventListener('change', updateBinaryFields);
+ui.binarySettings.addEventListener('change', updateBinaryFields);
 ui.name.addEventListener('input', refreshPreview);
 for (const input of ui.colors) input.addEventListener('change', refreshPreview);
 ui.iconChoose.addEventListener('click', () => ui.iconFile.click());

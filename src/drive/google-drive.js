@@ -1,3 +1,4 @@
+import { createBinaryDrive } from './binary-drive.js';
 import { randomBytes } from 'node:crypto';
 import { AppError } from '../lib/errors.js';
 
@@ -21,7 +22,7 @@ export function createGoogleDrive({ config, repo, google, http = fetch }) {
     return google.oauthClientForDrive(config.cipher.decrypt(encrypted));
   }
 
-  async function request(userId, method, url, { body, contentType, client, signal } = {}) {
+  async function request(userId, method, url, { body, contentType, client, signal, headers, resumable = false } = {}) {
     let token;
     try {
       ({ token } = await (client ?? clientFor(userId)).getAccessToken());
@@ -38,7 +39,9 @@ export function createGoogleDrive({ config, repo, google, http = fetch }) {
     try {
       response = await http(url, {
         method,
+        ...(resumable ? { redirect: 'manual' } : {}),
         headers: {
+          ...headers,
           Authorization: `Bearer ${token}`,
           ...(contentType ? { 'Content-Type': contentType } : {})
         },
@@ -48,6 +51,8 @@ export function createGoogleDrive({ config, repo, google, http = fetch }) {
     } catch {
       throw new AppError(502, 'GOOGLE_NETWORK_FAILED', 'Google Drive est momentanément inaccessible.');
     }
+    if (resumable && response.status === 308) return response;
+    if (resumable && method === 'PUT' && [400, 410].includes(response.status)) return response;
     if (!response.ok && response.status !== 404) throw driveError(response.status);
     return response;
   }
@@ -77,14 +82,14 @@ export function createGoogleDrive({ config, repo, google, http = fetch }) {
     return value.replace(/\\/g, '\\\\').replace(/'/g, "\\'");
   }
 
-  async function listEntries(userId, query, access) {
+  async function listEntries(userId, query, access, fields = 'id,name,size') {
     const files = [];
     const seenPages = new Set();
     let pageToken;
     do {
       const params = new URLSearchParams({
         spaces: 'appDataFolder', q: query,
-        fields: 'nextPageToken,files(id,name,size)', pageSize: '1000'
+        fields: `nextPageToken,files(${fields})`, pageSize: '1000'
       });
       if (pageToken) params.set('pageToken', pageToken);
       const response = await request(userId, 'GET', `${API_URL}?${params}`, access);
@@ -336,5 +341,6 @@ export function createGoogleDrive({ config, repo, google, http = fetch }) {
     };
   }
 
-  return { read, write, listFiles, openReader, readFile, writeFile, renameFile, deleteFile, createTextFile };
+  const binary = createBinaryDrive({ request, listEntries, apiUrl: API_URL, uploadUrl: UPLOAD_URL });
+  return { binary, read, write, listFiles, openReader, readFile, writeFile, renameFile, deleteFile, createTextFile };
 }

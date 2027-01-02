@@ -10,12 +10,12 @@
 .row-actions { display: flex; gap: 8px; justify-content: flex-start; }
 .editor { width: min(100% - 24px, 620px); padding: 28px; border-radius: var(--radius-xl); }
 .editor h2 { margin: 0 0 20px; font-size: 22px; letter-spacing: -.02em; }
-.editor fieldset { margin: 0; padding: 0; border: 0; }
+.editor fieldset { min-width: 0; margin: 0; padding: 0; border: 0; }
 .editor legend { padding: 0; margin-bottom: 12px; font-size: 15px; font-weight: 650; }
 .editor fieldset + fieldset { margin-top: 24px; padding-top: 20px; border-top: 1px solid var(--color-border); }
 .editor .field { margin-bottom: 14px; }
 .editor .name { display: block; margin-bottom: 4px; font-size: 14px; font-weight: 550; }
-.editor :is(input[type=text],textarea) { display: block; width: 100%; box-sizing: border-box; min-height: 44px; padding: 10px 14px; border: 1px solid transparent; border-radius: var(--radius-md); background: var(--color-background); color: var(--color-text); font: inherit; font-size: 15px; resize: vertical; }
+.editor :is(input[type=text],input[type=number],textarea) { display: block; width: 100%; box-sizing: border-box; min-height: 44px; padding: 10px 14px; border: 1px solid transparent; border-radius: var(--radius-md); background: var(--color-background); color: var(--color-text); font: inherit; font-size: 15px; resize: vertical; }
 .editor :is(input, textarea):focus-visible { outline: 2px solid var(--color-focus); }
 .editor input:disabled { color: var(--color-text-secondary); }
 .editor .help { margin: 4px 0 0; font-size: 13px; line-height: 1.45; color: var(--color-text-secondary); }
@@ -37,3 +37,16 @@
 .editor::backdrop { background: rgb(0 0 0 / 42%); }
 .editor .access { margin-top: 28px; padding-top: 0; border-top: 0; }
 .form-error { margin: 16px 0 0; padding: 10px 12px; border-radius: var(--radius-md); background: var(--color-error-surface); color: var(--color-error); font-size: 14px; overflow-wrap: anywhere; }
+
+.editor .binary { margin-top: 20px; }
+.editor .binary .check { min-height: 44px; cursor: pointer; }
+.editor .binary input[type=checkbox] { flex: none; }
+#binary-settings:not([hidden]) { margin-top: 12px; padding: 16px; border: 1px solid var(--color-border); border-radius: var(--radius-md); }
+#binary-settings input[type=number] { font-size: 16px; }
+.binary-types { display: grid; grid-template-columns: repeat(auto-fit, minmax(88px, 1fr)); gap: 0 8px; }
+.binary-summary { display: block; margin-top: 4px; white-space: normal; }
+@media (max-width: 480px) {
+  .editor { padding: 16px; }
+  .swatches { gap: 0; flex-wrap: wrap; }
+  .editor .icon-field { flex-wrap: wrap; }
+}

@@ -205,6 +205,9 @@ without a restart.
 | Origins | The home page opens the first one. Exact origins without a path, each used by one application. HTTPS only in production; `http://localhost` is accepted in development. The `PUBLIC_BASE_URL` origin is reserved |
 | `requiresDrive` | Requests Drive at the next login; existing sessions are unchanged |
 | `multiple` | Enables named JSON files. Disabling it blocks access without deleting files |
+| `binaryFiles` | Allows binary storage. Off by default |
+| `binaryMaxMiB` | Per-file limit in whole MiB, from 1 to 5,242,880. Defaults to 250 |
+| `binaryTypes` | Unique, nonempty list of supported MIME types. Defaults to PDF and HTML |
 
 Revoking an application refuses its logins and API requests at once, including
 Google logins in progress. It does not delete Drive files or end user sessions,
@@ -433,8 +436,8 @@ These routes exist only when `ADMIN_EMAILS` is set.
 | GET | `/api/admin/users` | Admin session, service origin | `200` with `{"users":[...]}`, latest login first |
 | GET | `/api/admin/applications` | Admin session, service origin | `200` with `{"applications":[...]}`, including revoked ones |
 | GET | `/api/admin/applications/:appId/icon` | Admin session, service origin | `200` with the icon, including for a revoked application |
-| POST | `/api/admin/applications` | Admin session, service origin | Optional `name`, `description`, `color`, and `icon`, with `{"id":"pecule","origins":["https://pecule.example.org"],"requiresDrive":true,"multiple":true}`; `201` with `{"application":{...}}` |
-| PATCH | `/api/admin/applications/:appId` | Admin session, service origin | Any of `name`, `description`, `color`, `icon`, `origins`, `requiresDrive`, `multiple`, `revoked`; `200` with `{"application":{...}}` |
+| POST | `/api/admin/applications` | Admin session, service origin | Optional `name`, `description`, `color`, `icon`, `binaryFiles`, `binaryMaxMiB`, and `binaryTypes`, with `{"id":"pecule","origins":["https://pecule.example.org"],"requiresDrive":true,"multiple":true}`; `201` with `{"application":{...}}` |
+| PATCH | `/api/admin/applications/:appId` | Admin session, service origin | Any of `name`, `description`, `color`, `icon`, `origins`, `requiresDrive`, `multiple`, `binaryFiles`, `binaryMaxMiB`, `binaryTypes`, `revoked`; `200` with `{"application":{...}}` |
 | GET | `/api/admin/export-tokens` | Admin session, service origin | `200` with `{"exportTokens":[...]}`, only those of the signed-in admin |
 | POST | `/api/admin/export-tokens` | Admin session, service origin | `{"name":"Cortex","apps":["pecule"],"expiresInDays":365}`; `201` with `{"token":"nzx_...","exportToken":{...}}` |
 | DELETE | `/api/admin/export-tokens/:id` | Admin session, service origin | `200` with `{"ok":true}`; `404` for another admin's token |
@@ -443,6 +446,7 @@ These routes exist only when `ADMIN_EMAILS` is set.
 Each user contains `id`, `email`, `name`, `firstLoginAt`, `lastLoginAt`
 (milliseconds since the Unix epoch), `hasActiveSession`, and `driveConnected`.
 Each application contains `id`, `name`, `description`, `color`, `hasIcon`, `origins`, `requiresDrive`, `multiple`,
+`binaryFiles`, `binaryMaxMiB`, `binaryTypes`,
 `createdAt`, `updatedAt`, and `revokedAt` (`null` when authorized). `icon` is sent
 as the Base64 content of the file, or `null` to remove it.
 Each export token contains `id`, `name`, `apps`, `createdAt`, `expiresAt` (`null`
@@ -626,6 +630,68 @@ uses in-memory locks within one server process; do not run multiple writing
 instances against the same data. Drive writes outside this process are not
 protected by an atomic compare-and-swap. The existing 1 MiB HTTP request body
 limit applies to each write.
+
+## Resumable binary storage
+
+Back up SQLite and the encryption key before deployment. Startup migrates
+to schema v6 even when binary storage is disabled. A pre-v6 server refuses
+this database. For rollback, restore the matching pre-upgrade backup.
+
+Open `/admin/applications`, edit the app and enable **Autoriser le stockage
+de fichiers binaires**. Select the per-file size and formats, then save.
+The settings persist in SQLite and take effect on the next request without
+restarting. Existing apps start disabled. Disabling access keeps files
+and settings intact. Changing size or types affects new uploads and the
+next chunk of pending uploads, leaving existing downloads available.
+A chunk already forwarded to Google can finish. Older untyped transfers
+must restart with POST.
+
+For example, PATCH `/api/admin/applications/learn` with
+`{"binaryFiles":true,"binaryMaxMiB":250,"binaryTypes":["application/pdf","text/html"]}`.
+Other supported types are `image/png`, `image/jpeg`, `image/webp` and `image/gif`.
+The API checks the declared MIME type and first-block signature. HTML must
+start with an HTML doctype or html element within the first 8 KiB, allowing
+leading whitespace, a UTF-8 BOM and comments. Signature checks do not sanitize
+documents. Downloads remain opaque attachments.
+
+The exact app origin, active Identity session and Drive authorization are
+required. Neither `multiple` nor `requiresDrive` enables binary transfers.
+Login and Drive consent alone never start a transfer.
+
+Send cookies with `credentials: 'include'` and set `X-Identity-User` to the
+decimal user ID from `GET /api/session` associated with the **original**
+local library. Stop on `ACCOUNT_CHANGED`. Never change the header to retry
+an old account's queue. The API derives ownership from the cookie.
+
+Use `/api/sync/:appId/blobs` as the base URL. The digest is the lowercase
+64-character SHA-256 hex of the original bytes. All offsets are zero-based.
+
+| Method | Relative URL | Request and response |
+|---|---|---|
+| GET | base | `{ "files": [{ "digest": "...", "size": 42, "verified": true }] }` |
+| POST | `/:digest` | JSON `{"size":42,"mediaType":"application/pdf"}` starts, probes or deduplicates a nonempty file |
+| PUT | `/:digest?offset=N` | Raw `application/octet-stream` bytes at the returned offset |
+| GET | `/:digest?offset=N` | One block of up to 1 MiB, HTTP 200. Advance by its byte length |
+| DELETE | `/:digest` | Permanently removes the file and local transfer record. Returns `{"ok":true}` even if absent |
+
+POST and PUT return `{ "size": 42, "offset": 0, "chunkSize": 1048576, "complete": false }`
+with the current values. Upload exactly the smaller of the remaining bytes
+and `chunkSize`. After a lost response, `UPLOAD_EXPIRED` or `OFFSET_CONFLICT`,
+repeat POST and resume at the offset acknowledged by Drive. An expired
+session may restart at zero. Use bounded retries with backoff. Only update
+the application catalogue once `complete` is true. Before accepting restored
+bytes verify the total size and SHA-256 locally. A mismatch blocks reads
+and successful completion. Inspect the original before explicit removal
+of an unverified file.
+
+Files live at `nicolabz.<appId>.<digest>.bin` in the user's private
+`appDataFolder`. Keep titles, MIME types and references in the app's
+versioned JSON. JSON exports exclude binary content. Remove a binary only
+when no catalogue entry uses it. SQLite keeps the encrypted upload URL,
+user and application IDs, digest, size, MIME type, offset and expiry. Records expire
+after seven days and are pruned on startup and hourly. Drive disconnection
+clears them. Use a single writing instance as for JSON writes. The existing
+1 MiB request limit applies per chunk.
 
 ## Data and Troubleshooting
 

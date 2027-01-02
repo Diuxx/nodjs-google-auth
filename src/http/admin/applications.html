@@ -104,6 +104,29 @@
         <label class="check"><input id="app-requires-drive" type="checkbox">Demander l’accès à Drive dès la connexion</label>
         <label class="check"><input id="app-multiple" type="checkbox">Autoriser plusieurs fichiers JSON par utilisateur</label>
       </fieldset>
+      <fieldset class="binary">
+        <legend>Fichiers sur Google Drive</legend>
+        <label class="check"><input id="app-binary" type="checkbox" aria-controls="binary-settings">Autoriser le stockage de fichiers binaires</label>
+        <p class="help">Désactiver cet accès conserve les fichiers sur Drive.</p>
+        <div id="binary-settings" hidden>
+          <div class="field">
+            <label for="binary-size" class="name">Taille maximale par fichier (Mio)</label>
+            <input id="binary-size" type="number" inputmode="numeric" min="1" max="5242880" value="250" required disabled>
+          </div>
+          <fieldset>
+            <legend>Formats autorisés</legend>
+            <div class="binary-types">
+              <label class="check"><input type="checkbox" name="binary-type" value="application/pdf" checked>PDF</label>
+              <label class="check"><input type="checkbox" name="binary-type" value="text/html" checked>HTML</label>
+              <label class="check"><input type="checkbox" name="binary-type" value="image/png">PNG</label>
+              <label class="check"><input type="checkbox" name="binary-type" value="image/jpeg">JPEG</label>
+              <label class="check"><input type="checkbox" name="binary-type" value="image/webp">WebP</label>
+              <label class="check"><input type="checkbox" name="binary-type" value="image/gif">GIF</label>
+            </div>
+          </fieldset>
+          <p class="help">Ces limites s’appliquent aux envois, y compris ceux en cours. Les fichiers déjà enregistrés restent accessibles.</p>
+        </div>
+      </fieldset>
       <p id="editor-error" class="form-error" role="alert" hidden></p>
       <div class="nz-dialog-actions">
         <button class="nz-button nz-button-secondary" type="button" data-close>Annuler</button>

@@ -1,3 +1,4 @@
+import { registerBinaryRoutes } from './binary-routes.js';
 import Fastify from 'fastify';
 import cookie from '@fastify/cookie';
 import cors from '@fastify/cors';
@@ -14,7 +15,7 @@ import { registerThemeRoutes } from './theme/routes.js';
 import { registerDemoTextRoutes } from './demo/text-routes.js';
 import { cookieSettings, setSessionCookie, clearSessionCookie, setFlowCookie, clearFlowCookie } from './cookies.js';
 
-export async function createApp({ config, repo, auth, google, sync, drive, database, clientAppRegistry, exportTokens }) {
+export async function createApp({ config, repo, auth, google, sync, drive, binary, database, clientAppRegistry, exportTokens }) {
   const app = Fastify({
     logger: { redact: ['req.headers.authorization', 'req.headers.cookie', 'res.headers.set-cookie'] },
     disableRequestLogging: true, // Évite de journaliser les codes OAuth dans les URLs de callback.
@@ -27,7 +28,7 @@ export async function createApp({ config, repo, auth, google, sync, drive, datab
     credentials: true,
     origin: (origin, done) => done(null, origin && config.clientApps.origins.has(origin) ? origin : false),
     methods: ['GET', 'PUT', 'POST', 'PATCH', 'DELETE', 'OPTIONS'],
-    allowedHeaders: ['Content-Type']
+    allowedHeaders: ['Content-Type', 'X-Identity-User']
   });
   await app.register(helmet, {
     referrerPolicy: { policy: 'no-referrer' },
@@ -261,5 +262,6 @@ export async function createApp({ config, repo, auth, google, sync, drive, datab
     return sync.put(user.id, request.params.appId, request.body.version, request.body.data);
   });
 
+  if (binary) await app.register(registerBinaryRoutes, { config, binary, requireSyncAccess });
   return app;
 }

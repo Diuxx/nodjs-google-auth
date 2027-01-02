@@ -1,8 +1,9 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import Database from 'better-sqlite3';
+import { binaryPolicy } from '../lib/binary-policy.js';
 
-const CURRENT_SCHEMA_VERSION = 4;
+const CURRENT_SCHEMA_VERSION = 6;
 
 function readMigration(filename) {
   return fs.readFileSync(new URL(`./migrations/${filename}`, import.meta.url), 'utf8');
@@ -56,6 +57,25 @@ export function openDatabase(filename, { importedClientApps = [] } = {}) {
     db.transaction(() => {
       db.exec(readMigration('004-app-presentation.sql'));
       db.pragma('user_version = 4');
+    })();
+  }
+  if (version < 5) {
+    db.transaction(() => {
+      db.exec(readMigration('005-binary-uploads.sql'));
+      db.pragma('user_version = 5');
+    })();
+  }
+  if (version < 6) {
+    db.transaction(() => {
+      db.exec(readMigration('006-binary-policies.sql'));
+      if (version < 2) {
+        const save = db.prepare('UPDATE client_apps SET binary_files=?, binary_max_mib=?, binary_types=? WHERE id=?');
+        for (const app of importedClientApps) {
+          const policy = binaryPolicy(app);
+          save.run(Number(policy.binaryFiles), policy.binaryMaxMiB, JSON.stringify(policy.binaryTypes), app.id);
+        }
+      }
+      db.pragma('user_version = 6');
     })();
   }
   return db;

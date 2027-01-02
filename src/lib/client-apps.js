@@ -1,4 +1,5 @@
 import { AppError, requireCondition } from './errors.js';
+import { binaryPolicy } from './binary-policy.js';
 
 const APP_ID_PATTERN = /^[a-z][a-z0-9_-]{0,39}$/;
 
@@ -29,6 +30,7 @@ export function buildClientApps(apps, isProduction) {
   const origins = new Set();
   const driveRequiredApps = new Set();
   const multipleApps = new Set();
+  const binaryPolicies = new Map();
   for (const app of apps) {
     requireValidApp(app && typeof app.id === 'string' && APP_ID_PATTERN.test(app.id),
       'Identifiant d’application invalide : une lettre minuscule, puis 39 caractères au plus parmi a-z, 0-9, _ et -.');
@@ -50,10 +52,11 @@ export function buildClientApps(apps, isProduction) {
       origins.add(value);
     }
     result.set(app.id, allowed);
+    binaryPolicies.set(app.id, binaryPolicy(app));
     if (requiresDrive) driveRequiredApps.add(app.id);
     if (multiple) multipleApps.add(app.id);
   }
-  return { apps: result, origins, driveRequiredApps, multipleApps };
+  return { apps: result, origins, driveRequiredApps, multipleApps, binaryPolicies };
 }
 
 export function validateReturnUrl(clientApps, appId, returnTo) {
@@ -91,6 +94,7 @@ export function registerDemoApp(clientApps, publicBaseUrl) {
  * remplacé sur place pour que chaque changement s'applique sans redémarrage.
  */
 export function replaceClientApps(target, source) {
+  target.binaryPolicies = source.binaryPolicies;
   target.apps.clear();
   for (const [id, origins] of source.apps) target.apps.set(id, origins);
   for (const key of ['origins', 'driveRequiredApps', 'multipleApps']) {

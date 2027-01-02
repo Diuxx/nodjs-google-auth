@@ -1,4 +1,5 @@
 import { readFileSync } from 'node:fs';
+import { BINARY_TYPES, MAX_MIB } from '../../lib/binary-policy.js';
 import { APP_COLORS } from '../../lib/app-presentation.js';
 import { googleStartUrl } from '../google-start.js';
 import { sendIcon } from '../icon.js';
@@ -32,7 +33,10 @@ const appSettings = {
   icon: { type: ['string', 'null'] },
   origins: { type: 'array', minItems: 1, maxItems: 20, items: { type: 'string', maxLength: 255 } },
   requiresDrive: { type: 'boolean' },
-  multiple: { type: 'boolean' }
+  multiple: { type: 'boolean' },
+  binaryFiles: { type: 'boolean' },
+  binaryMaxMiB: { type: 'integer', minimum: 1, maximum: MAX_MIB },
+  binaryTypes: { type: 'array', minItems: 1, uniqueItems: true, items: { enum: BINARY_TYPES } }
 };
 const createAppSchema = {
   body: {

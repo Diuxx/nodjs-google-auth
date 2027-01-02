@@ -154,7 +154,7 @@ test('Une base en version 2 est migrée sans perte', t => {
   const database = openDatabase(filename);
   t.after(() => database.close());
   const repo = createRepositories(database);
-  assert.equal(database.pragma('user_version', { simple: true }), 4);
+  assert.equal(database.pragma('user_version', { simple: true }), 6);
   assert.deepEqual(repo.clientApps.list().map(app => [app.id, app.origins, app.multiple]),
     [['pecule', ['https://pecule.example.org'], true]]);
   assert.equal(repo.sync.getFileId(1, 'pecule'), 'drive-file-id');

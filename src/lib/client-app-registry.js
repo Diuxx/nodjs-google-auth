@@ -1,3 +1,4 @@
+import { binaryPolicy } from './binary-policy.js';
 import { buildClientApps, registerDemoApp, replaceClientApps } from './client-apps.js';
 import { DEFAULT_APP_COLOR, defaultAppName, parseIcon } from './app-presentation.js';
 import { requireCondition } from './errors.js';
@@ -32,9 +33,10 @@ export function createClientAppRegistry({ config, repo }) {
     listActive: () => list().filter(app => app.revokedAt === null),
     findIcon: appId => repo.clientApps.findIcon(appId),
     // `icon` est le contenu du fichier en base64, ou null pour la retirer.
-    add({ id, origins, requiresDrive = false, multiple = false,
+    add({ id, origins, requiresDrive = false, multiple = false, binaryFiles, binaryMaxMiB, binaryTypes,
       name = defaultAppName(id), description = '', color = DEFAULT_APP_COLOR, icon = null }) {
       const app = {
+        ...binaryPolicy({ binaryFiles, binaryMaxMiB, binaryTypes }),
         id, origins, requiresDrive, multiple, name: name.trim(), description: description.trim(), color,
         icon: icon && parseIcon(icon)
       };
@@ -48,6 +50,7 @@ export function createClientAppRegistry({ config, repo }) {
       const current = find(appId);
       requireCondition(current, 404, 'UNKNOWN_APP', 'Application inconnue.');
       const app = {
+        ...binaryPolicy({ ...current, ...changes }),
         id: appId,
         name: (changes.name ?? current.name).trim(),
         description: (changes.description ?? current.description).trim(),

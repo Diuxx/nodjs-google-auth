@@ -8,7 +8,8 @@ service for authorized web applications.
 - Google sign-in and server-side browser sessions.
 - Optional Drive authorization per application.
 - Versioned single- and multi-file JSON synchronization in each user's Drive.
-- Read-only data export for scheduled programs, with revocable tokens.
+- Optional resumable binary storage with per-application access and SHA-256 verification.
+- Read-only JSON data export for scheduled programs, with revocable tokens.
 - A public home page that presents the authorized applications, and a privacy page.
 - Admin pages to authorize, present, or revoke applications, list signed-in
   accounts, and check the service, with an interactive demo.
